@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="description" content="Explore actions on elements, subgroups, and cosets for 51 nonabelian groups. Compare orbits, stabilizers, fixed points, and G-set automorphisms.">
+  <meta name="description" content="Explore actions on elements, subgroups, and cosets for over 50 nonabelian groups. Compare orbits, stabilizers, fixed points, and G-set automorphisms.">
   <title>Group action explorer · Visual Algebra</title>
   <style>
 /* KaTeX fonts
@@ -364,6 +364,36 @@ dialog[open]:has(.movie){display:flex;flex-direction:column;height:92dvh}
 .inside .movie{flex:1;min-height:140px;height:auto;margin:6px 0}
 .inside .fibers,.inside .controls{flex-shrink:0}
 .controls .primary{min-width:68px}
+
+/* Home and action conventions */
+.home{max-width:1180px;margin:26px auto 0}
+.home section{background:white;border:1px solid var(--line);border-radius:14px;padding:20px 24px}
+.starters{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:18px}
+.home h2{font-size:25px}
+.starters h2{margin-bottom:12px}
+.starter{display:flex;justify-content:space-between;border-top:1px solid var(--line);padding:11px 4px;font-size:15px;color:var(--forest)}
+.starter small,.directory p{display:block;color:var(--soft);font-size:13.5px;font-weight:400;margin-top:4px}
+.starter:hover,.directory a:hover{background:var(--mint)}
+.directory p{margin:6px 0 16px}
+.directory .category{display:grid;grid-template-columns:180px 1fr;border-top:1px solid var(--line);padding:12px 0;gap:10px}
+.directory h3{margin:8px 0 0}
+.directory a{border:1px solid var(--border);border-radius:8px;min-width:64px;justify-content:space-between;font-size:14px}
+.directory a:only-child,.directory a:not(:has(small)){justify-content:center}
+.directory .push{gap:4px}
+.header{flex-wrap:wrap}
+.header .tools{flex-wrap:wrap}
+.header .tools:empty{display:none}
+.example>.math:last-child{display:block;margin-top:6px}
+@media(max-width:800px){
+ .home{margin-top:16px}
+ .starters,.directory .category{grid-template-columns:1fr}
+ .home section{padding:16px}
+ .directory .push{margin:0}
+ .directory h3{margin:0}
+ .home h2{font-size:22px}
+ .header .quiet{padding:6px}
+}
+.inside .example+p{margin-top:14px}
 
 </style>
 </head>
@@ -3186,15 +3216,16 @@ const compare=icon('M2 4h8v16H2zM14 4h8v16h-8z');
 const names={multiply:'Multiplication',elements:'Conjugation',subgroups:'Subgroups',cosets:'Cosets'};
 const m=diagramsFor(Algebra).math;
 const examples=[
- ['A4/subgroups','Subgroups of A_4','Three kinds of normality'],
- ['D6/elements','Elements of D_6','Collect six whole blue boxes'],
+ ['A4/subgroups','Subgroups of A_4','Which subgroups are fixed by every conjugation?'],
+ ['D6/elements','Elements of D_6','Count the six conjugacy classes with blue boxes'],
  ['D3/subgroups','Subgroups of D_3','Find the three normal subgroups'],
- ['D6/cosets/f','D_6 on six cosets','Collapse the hexagon group'],
+ ['D6/cosets/f','D_6 on six cosets','Collapse the Cayley graph onto a hexagon'],
  ['A4/cosets/h6','Six cosets, three conjugates','Follow the two-to-one map'],
  ['D3xC4/cosets/h18+S4/cosets/h20','G-set automorphisms: C_4 vs. V_4 symmetry','Compare two actions on twelve cosets'],
  ['D4/subgroups+Q8/subgroups','D_4 and Q_8','Compare the two kernels'],
  ['S4xC2/cosets/h23','Full cube symmetry group · S_4 × C_2','Act on the six faces of a cube'],
- ['Q16/subgroups+C9rtC3/subgroups','Beyond the center','Find elements that normalize every subgroup']
+ ['Q16/subgroups+C9rtC3/subgroups','Beyond the center','Find elements that normalize every subgroup'],
+ ['D3/multiply+D3/cosets/f','From six vertices to three in D_3','Compare the Cayley graph with the action on cosets']
 ];
 let panels=[],side='right',linked=true,active=0,dialog=$('#dialog'),cancelMotion=()=>{},byOrder=false;
 function create(key,kind='subgroups',id){
@@ -3215,6 +3246,9 @@ function create(key,kind='subgroups',id){
 function loadPage(){
   const bits=location.hash.slice(1).split('/');
   side=bits.at(-1)==='left'?(bits.pop(),'left'):'right';
+  if(dialog.open)dialog.close();
+  window.scrollTo(0,0);
+  if(!bits[0]||bits[0]==='home')return home();
   panels=bits.join('/').split('+').slice(0,2).map(part=>{
     const [key,k,id]=part.split('/');
     if(!Actions.entries.some(e=>e.key===key))return create('A4');
@@ -3245,7 +3279,7 @@ function render(){
   shoeboxLayout.disconnect();
   const pair=panels.length>1;
   const linkable=pair&&panels[0].G.key===panels[1].G.key;
-  $('#tools').innerHTML=btn('examples','Examples '+down,'quiet')+btn('side',side==='right'?'Right action':'Left action','convention','title="Switch left and right actions"')+
+  $('#tools').innerHTML='<a class="quiet" href="#home'+sideSuffix()+'">'+icon('M3 10l9-8 9 8v11h-6v-8H9v8H3z')+' Home</a>'+btn('examples','Examples '+down,'quiet')+btn('side',side==='right'?'Right action '+down:'Left action '+down,'convention','aria-haspopup="dialog" title="How left and right actions work"')+
    (pair?(linkable?btn('link',linked?'Linked':'Link buttons','choose',on(linked)+' title="Synchronize buttons for matching groups"'):'')+btn('single','Close comparison','choose'):btn('compare',compare+' Compare actions','choose'))+btn('help','?','choose help','aria-label="Help"');
   $('#panels').className=pair?'pair':'';
   $('#panels').innerHTML=join(panels,(s,k)=>'<article data-panel="'+k+'">'+panel(s,k)+'</article>');
@@ -3523,12 +3557,51 @@ function modal(title,body,cls=''){
   if(!dialog.open)dialog.showModal();
   dialog.scrollTop=0;
 }
-function groupsMenu(s){
+const exampleTitle=title=>title.replace(/[A-Z]_[0-9]+/g,t=>m(t));
+function catalog(selected){
   const list=Actions.entries;
   const key=e=>byOrder?'Order '+e.size:e.family;
   const categories=byOrder?[...new Set(list.map(key))]:['Dihedral groups','Dicyclic groups','Other named groups','Other direct products','Other semidirect products'];
-  modal('Choose a group','<div class="row">'+btn('family','By family','choose',on(!byOrder))+btn('byorder','By order','choose',on(byOrder))+'<span class="push">'+list.length+' nonabelian groups</span></div>'+
-    join(categories,c=>'<h3>'+c+'</h3><div class="catalog">'+join(list.filter(e=>key(e)===c),e=>btn('pick:'+e.key,m(e.type)+(e.key==='S4xC2'?' · Cube':'')+(byOrder?'':'<small>'+e.size+'</small>'),'choose',on(s.G.key===e.key)))+'</div>'),'catalogue');
+  return join(categories,c=>'<div class="category"><h3>'+c+'</h3><div class="catalog">'+join(list.filter(e=>key(e)===c),e=>{
+    const label=m(e.type)+(e.key==='S4xC2'?' · Cube':'')+(byOrder?'':'<small><span class="sr-only">Order </span>'+e.size+'</small>');
+    return selected?btn('pick:'+e.key,label,'choose',on(selected===e.key)):
+      '<a class="choose" href="#'+e.key+'/subgroups'+sideSuffix()+'">'+label+'</a>';
+  })+'</div></div>');
+}
+const sideSuffix=()=>side==='left'?'/left':'';
+const sorting=()=>btn('family','By family','choose',on(!byOrder))+btn('byorder','By order','choose',on(byOrder));
+function groupsMenu(s){
+  modal('Choose a group','<div class="row">'+sorting()+'</div>'+catalog(s.G.key),'catalogue');
+}
+function home(){
+  shoeboxLayout.disconnect();
+  panels=[];
+  $('#tools').innerHTML='';
+  const starters=indices=>join(indices,i=>{
+    const [hash,title,desc]=examples[i];
+    return '<a class="starter" href="#'+hash+sideSuffix()+'"><span>'+exampleTitle(title)+'<small>'+desc+'</small></span>'+icon('M4 12h16m-6-6 6 6-6 6')+'</a>';
+  });
+  $('#panels').className='home';
+  $('#panels').innerHTML=`
+    <div class="starters">
+      <section><h2>Start with an example</h2>${starters([0,1,3,7])}</section>
+      <section><h2>Compare actions</h2>${starters([6,9,5,8])}</section>
+    </div>
+    <section class="directory">
+      <div class="row"><h2>Choose a group</h2><div class="row push">${sorting()}</div></div>
+      <p>Explore actions on elements, subgroups, and cosets for over 50 nonabelian groups. Select a group to open its subgroup lattice.</p>
+      <div id="groups">${catalog()}</div>
+    </section>`;
+}
+function conventions(){
+  const option=(value,title,rule,formula)=>btn('useSide:'+value,title+(value===side?' · Current':'')+
+    '<small>'+rule+'</small><span class="math">'+formula+'</span>','example',on(value===side));
+  modal('Left and right actions','<p>Press <i>a</i>, then <i>b</i>. Which product gives the same motion?</p>'+
+    option('right','Right action','Read products from left to right.','(s · a) · b = s · (ab)')+
+    option('left','Left action','Read products from right to left.','b · (a · s) = (ba) · s')+
+    '<p>For conjugation, a right action sends '+m('x')+' to '+m('g⁻¹xg')+' and a left action sends it to '+m('gxg⁻¹')+'. The same rule applies to subgroups.</p>'+
+    '<p>On cosets, multiply on the right, '+m('Hx')+' → '+m('Hxg')+', or on the left, '+m('xH')+' → '+m('gxH')+'.</p>'+
+    (panels.length>1?'<p>The choice applies to both panels.</p>':''));
 }
 function display(s){
   const {G}=s;
@@ -3637,6 +3710,14 @@ function chooseH(s,h){
 document.addEventListener('click',e=>{
   const el=e.target.closest('[data-do],[data-p],[data-h],[data-g],[data-col]');
   if(!el)return;
+  if(!panels.length){
+    if(el.dataset.do==='family'||el.dataset.do==='byorder'){
+      byOrder=el.dataset.do==='byorder';
+      for(const button of document.querySelectorAll('.directory button'))button.setAttribute('aria-pressed',button===el);
+      $('#groups').innerHTML=catalog();
+    }
+    return;
+  }
   const s=eventState(e),{G,a}=s;
   active=panels.indexOf(s);
   const t=el.dataset;
@@ -3660,7 +3741,7 @@ document.addEventListener('click',e=>{
     case 'group':return groupsMenu(s);
     case 'family':case 'byorder':byOrder=cmd==='byorder';return groupsMenu(s);
     case 'pick':panels[active]=create(arg,s.kind);break;
-    case 'examples':return modal('Examples',join(examples,([hash,title,desc],i)=>btn('example:'+i,title.replace(/[A-Z]_[0-9]+(?:rtC[0-9]+)?/g,t=>m(t.replace('rtC',' ⋊ C_')))+'<small>'+desc+'</small>','example')));
+    case 'examples':return modal('Examples',join(examples,([hash,title,desc],i)=>btn('example:'+i,exampleTitle(title)+'<small>'+desc+'</small>','example')));
     case 'example':dialog.close();location.hash=examples[n][0]+(side==='left'?'/left':'');loadPage();window.scrollTo(0,0);return;
     case 'compare':{
       const copy=create(G.key,s.kind,s.H.id);
@@ -3669,7 +3750,8 @@ document.addEventListener('click',e=>{
     }
     case 'single':panels=panels.slice(0,1);active=0;break;
     case 'link':linked=!linked;break;
-    case 'side':side=side==='right'?'left':'right';panels=panels.map(o=>Object.assign(create(o.G.key,o.kind,o.H.id),{gens:o.gens,loops:o.loops,types:o.types,orders:o.orders,boxes:o.boxes,ordering:o.ordering,layout:o.layout,pickerClasses:o.pickerClasses}));break;
+    case 'side':return conventions();
+    case 'useSide':dialog.close();if(side===arg)return;side=arg;panels=panels.map(o=>Object.assign(create(o.G.key,o.kind,o.H.id),{gens:o.gens,loops:o.loops,types:o.types,orders:o.orders,boxes:o.boxes,ordering:o.ordering,layout:o.layout,pickerClasses:o.pickerClasses}));break;
     case 'kind':setKind(s,arg);break;
     case 'hide':s.hidden=s.hidden.includes(n)?s.hidden.filter(g=>g!==n):[...s.hidden,n];break;
     case 'fit':{

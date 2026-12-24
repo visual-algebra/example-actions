@@ -2,11 +2,11 @@
 
 [Launch Group action explorer](https://visual-algebra.github.io/example-actions/) to explore actions on elements, subgroups, and cosets.
 
-Open [index.html](index.html) directly in a browser, or use the [single-file edition](dist/Group%20action%20explorer.html). Both work offline. The group menu includes all 51 nonabelian groups in Small group explorer. The opening example is A₄ acting on its subgroups by conjugation.
+Open [index.html](index.html) directly in a browser, or use the [single-file edition](dist/Group%20action%20explorer.html). Both work offline. The home page offers starter examples, comparisons, and over 50 nonabelian groups from Small group explorer. Browse by family or order and select a group to open its subgroup lattice. Choose **Home** to return.
 
 ## Getting started
 
-- Choose the group name to browse by family or order. **Examples** opens classroom examples and comparisons.
+- Choose the group name to browse by family or order. **Right action** or **Left action** explains how to read products and lets you switch conventions. **Examples** opens classroom examples and comparisons.
 - Hover over a group button to see the points it fixes. Press the button to play the permutation. **Cycles** includes singleton cycles.
 - Hover over a point to see its stabilizer. Click to pin the point and press Escape to clear. Hover over a table cell to see the image and the cycle length.
 - Colored arrows show generator steps. An undirected colored edge exchanges its endpoints. Choose a generator in the legend to hide its edges or choose **Edit** to change the generating set. **Display** controls labels and loops.
