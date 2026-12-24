@@ -1,0 +1,69 @@
+# Group action explorer
+
+[Launch Group action explorer](https://visual-algebra.github.io/example-actions/) to explore actions on elements, subgroups, and cosets.
+
+Open [index.html](index.html) directly in a browser, or use the [single-file edition](dist/Group%20action%20explorer.html). Both work offline. The group menu includes all 51 nonabelian groups in Small group explorer. The opening example is A₄ acting on its subgroups by conjugation.
+
+## Getting started
+
+- Choose the group name to browse by family or order. **Examples** opens classroom examples and comparisons.
+- Hover over a group button to see the points it fixes. Press the button to play the permutation. **Cycles** includes singleton cycles.
+- Hover over a point to see its stabilizer. Click to pin the point and press Escape to clear. Hover over a table cell to see the image and the cycle length.
+- Colored arrows show generator steps. An undirected colored edge exchanges its endpoints. Choose a generator in the legend to hide its edges or choose **Edit** to change the generating set. **Display** controls labels and loops.
+- The expand button opens a larger diagram with zoom. Focus on one orbit to simplify the graph. The table, kernel and fixed point counts always describe the whole action.
+- **Compare actions** copies the current example. Change either group or either action. When the groups match, **Linked** synchronizes the switchboards.
+- On a lattice with a conjugacy class of at least four subgroups, try **Untangle red** or **Untangle blue**. These arrange subgroups within each class in cycles of the chosen generator. For example, in [D₇](index.html#D7/subgroups), compare following the red 7-cycle with placing the blue exchange partners side by side.
+- For dicyclic groups, try **Blue 4-cycles** in Multiplication or Cosets. The four spokes show how the red generator connects the blue cycles.
+
+## Four actions
+
+The default is a right action. Pressing the buttons for a and then b applies ab. Use the header to switch to a left action, where the product is ba.
+
+| Tab | Right action | Stabilizer | Kernel |
+| --- | --- | --- | --- |
+| Multiplication | x ↦ xg | Trivial | Trivial |
+| Conjugation | x ↦ g⁻¹xg | Centralizer of x | Center |
+| Subgroups | K ↦ g⁻¹Kg | Normalizer of K | Intersection of all normalizers |
+| Cosets | Hx ↦ Hxg | x⁻¹Hx | Intersection of all conjugates of H |
+
+A checkmark means that the row button fixes the column point. Read a row to see the fixator of a button and a column to see the stabilizer of a point. A full row belongs to the kernel. A full column is a global fixed point. The order table gives the cycle length through each point. The margins count checks or ones.
+
+## Four classroom explorations
+
+### The six faces of a cube
+
+Choose **Full cube symmetry group** in Examples, or open [the six-face action](index.html#S4xC2/cosets/h23). The 24 rotations and their products with central inversion c form the full group S₄ × C₂ of order 48. Select **Signed coordinates** in Display to read the three mirror generators. The reflection s negates the first coordinate, t exchanges the first two, and u exchanges the last two.
+
+The subgroup H = ⟨s,t⟩ fixes the +z face. The six cosets correspond to the six faces. Under **Cosets → conjugates**, opposite faces merge in pairs, one pair per coordinate axis. The blue pair lies in the normalizer, and the other two pairs are red. Try ⟨t,u⟩ for the eight vertices. Use **Find a subgroup** to pan the 98-node lattice or **Fit lattice** for an overview.
+
+### Collect the blue boxes
+
+Under **Examples**, open **Elements of D₆** and choose **Show shoeboxes**. Each diagram corresponds to one column. In the element action, a box is a left coset of ⟨x⟩ and the blue entries form the centralizer of x. In the subgroup action, a box is a left coset of K and the blue entries form its normalizer.
+
+Choose **Collect orbit** to gather the blue blocks in one orbit, or **Collect blue boxes** to work through them all. Each group of conjugate points contributes exactly |orb(s)| · |stab(s)| = |G| entries. The 72 blue entries in D₆ fill six whole boxes. Each orbit keeps all its red blocks too. Count the blue box and the red boxes together to read the index of the centralizer or normalizer. Choose **Restore partitions** to start again.
+
+### Connect two actions
+
+Open the A₄ example **Six cosets, three conjugates**. Select a subgroup H in the lattice or use the classes menu to choose one representative per conjugacy class. Dashed outlines group conjugate subgroups, which give isomorphic coset actions. Toggle the outlines with **Conjugacy classes**.
+
+Select **Cayley graph** to see the coset partition. **Collapse Cayley graph** merges the vertices of each right coset. Both this animation and **Cosets → conjugates** open paused. Press **Play**, reverse the animation or drag the slider.
+
+**Cosets → conjugates** sends Hx to x⁻¹Hx. There are [G : N_G(H)] fibers, each of size [N_G(H) : H]. Each is an orbit under the symmetries of the coset action. Try H of order three, a subgroup of order two, and the normal Klein four-subgroup. The maps are respectively one-to-one, two-to-one and three-to-one.
+
+In either conjugation action, choose **View orbit as cosets**. The base subgroup is the stabilizer of the chosen point. In the element action, **x ↦ ⟨x⟩** also maps elements to the cyclic subgroups they generate.
+
+### Compare the symmetries
+
+Open **G-set automorphisms: C₄ vs. V₄ symmetry** in Examples. Each action has twelve cosets. The lattice highlights the interval from H to its normalizer, which is isomorphic to the subgroup lattice of N_G(H)/H. A coset is blue exactly when it lies in the normalizer. These are precisely the possible images of H under a G-set automorphism.
+
+Choose **Play a symmetry**. The action of D₃ × C₄ has a symmetry of order four. For S₄ every nonidentity symmetry has order two. For right actions and n in the normalizer, the symmetry Hx ↦ Hnx commutes with every group button. All arrows are computed from the group product.
+
+## Development
+
+The group models, typography and drawing coordinates are adapted from the companion Small group explorer. The local KaTeX fonts include their [license](fonts/LICENSE).
+
+- `actions.js` computes permutations, stabilizers, fixed sets, coset maps, normalizer quotients and shoebox partitions.
+- `draw.js` lays out the interactive SVGs. `app.js` connects the panels and animations.
+- `node portable.cjs` rebuilds the standalone HTML file.
+- `node --test test/algebra.test.cjs` checks the groups and actions on both sides, including 593 representative coset actions per side.
+- `node test/browser.cjs` checks the source and single-file versions with Playwright and Chrome.
