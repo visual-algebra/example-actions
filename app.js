@@ -97,6 +97,7 @@ function render(){
   shoeboxLayout.disconnect();
   const pair=panels.length>1;
   const linkable=pair&&panels[0].G.key===panels[1].G.key;
+  $('.app-home').href='#home'+sideSuffix();
   $('#tools').innerHTML='<a class="quiet" href="#home'+sideSuffix()+'">'+icon('M3 10l9-8 9 8v11h-6v-8H9v8H3z')+' Home</a>'+btn('examples','Examples '+down,'quiet')+btn('side',side==='right'?'Right action '+down:'Left action '+down,'convention','aria-haspopup="dialog" title="How left and right actions work"')+
    (pair?(linkable?btn('link',linked?'Linked':'Link buttons','choose',on(linked)+' title="Synchronize buttons for matching groups"'):'')+btn('single','Close comparison','choose'):btn('compare',compare+' Compare actions','choose'))+btn('help','?','choose help','aria-label="Help"');
   $('#panels').className=pair?'pair':'';
@@ -398,6 +399,7 @@ function groupsMenu(s){
 function home(){
   shoeboxLayout.disconnect();
   panels=[];
+  $('.app-home').href='#home'+sideSuffix();
   $('#tools').innerHTML='';
   const starters=indices=>join(indices,i=>{
     const [hash,title,desc]=examples[i];
