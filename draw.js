@@ -340,7 +340,7 @@ const Draw=(()=>{
     for(const [j,i] of visible.entries()){
       const w=names[j],blue=a.aut?.blue.includes(i);
       const point=s.preimage?s.preimage[i]:i;
-      const fill=s.preimage?fiber(point):a.cos?cosetColor(blue):routes?'#dfe1e3':'#f4f7f8';
+      const fill=s.preimage?fiber(point):a.cos?cosetColor(blue):routes||a.kind==='elements'&&s.layout==='cayley'&&back?'#dfe1e3':'#f4f7f8';
       const title=s.preimage?d.plain(w+' ∈ '+s.point(point)):d.plain(w+' · stab = '+s.name(a.stab[i]));
       front+='<g class="node" role="button" tabindex="0" data-site="'+i+'" data-p="'+point+'" transform="translate('+pts[i]+')" aria-label="'+title+'"><title>'+title+'</title><circle class="face" r="'+r+'" fill="'+fill+'"/>'+d.label(0,0,w,G.key==='S4xC2'?Math.min(23,(2*r-8)/em(w)):font(w,2*r-4,24))+'</g>';
     }
