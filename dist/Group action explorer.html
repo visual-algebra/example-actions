@@ -395,6 +395,19 @@ dialog[open]:has(.movie){display:flex;flex-direction:column;height:92dvh}
 }
 .inside .example+p{margin-top:14px}
 
+/* Example instructions stay outside the interactive diagrams. */
+#va-example[hidden]{display:none}
+#va-example{box-sizing:border-box;display:flex;align-items:center;gap:16px;width:min(92%,1200px);margin:16px auto 0;padding:10px 12px 10px 18px;border:1px solid #b8dcd3;border-left:4px solid #13786a;border-radius:10px;background:#edf8f5;color:#203e44;font:15px/1.5 system-ui,sans-serif;overflow-wrap:anywhere}
+#va-example>div{flex:1;min-width:0}
+#va-example strong{color:#09574f;margin-right:.65em}
+#va-example button{flex:none;display:grid;place-items:center;width:36px;height:36px;min-height:36px;padding:0;border:0;border-radius:8px;background:transparent;color:#09574f;font:24px/1 system-ui;cursor:pointer}
+#va-example button:hover{background:#d4ede6}
+#va-example button:focus-visible{outline:3px solid #13786a}
+@media(max-width:700px){
+  #va-example{margin-top:10px;padding:8px 6px 8px 12px;align-items:flex-start;gap:4px;font-size:14px}
+  #va-example strong{display:block;margin:0 0 2px}
+}
+
 </style>
   <style>
     .va-footer .va-author, .va-footer .va-social { display: flex; align-items: center; justify-content: center }
@@ -449,7 +462,7 @@ dialog[open]:has(.movie){display:flex;flex-direction:column;height:92dvh}
 <body>
   <header>
     <div class="wrap header">
-      <a class="brand" href="https://visual-algebra.github.io/" target="_blank" rel="noopener noreferrer" title="Visual Algebra apps">
+      <a class="brand" href="https://visual-algebra.github.io/" title="Visual Algebra apps">
         <svg class="va-topic-icon" width="40" height="40" style="flex:none" viewBox="0 0 64 64" fill="none" stroke-width="2.6" aria-hidden="true"><g transform="rotate(90 32 32)">
 <path stroke="#d04439" d="M13 13Q32 2 51 13Q62 32 51 51Q32 62 13 51Q2 32 13 13Z"/>
 <path stroke="#d04439" d="m29 4 5 4-5 4m23 17 4 5 4-5m-25 23-5 4 5 4M4 35l4-5 4 5"/>
@@ -462,13 +475,17 @@ dialog[open]:has(.movie){display:flex;flex-direction:column;height:92dvh}
       <div class="tools" id="tools"></div>
     </div>
   </header>
+  <aside id="va-example" aria-label="Example instructions" hidden>
+    <div aria-live="polite"></div>
+    <button type="button" aria-label="Close example instructions" title="Close instructions">×</button>
+  </aside>
   <main class="wrap">
     <div id="panels"></div>
     <noscript>Enable JavaScript to explore group actions.</noscript>
   </main>
   <footer class="va-footer">
     <div class="va-author"><div class="va-links"><a href="https://www.math.clemson.edu/~macaule/" target="_blank" rel="noopener noreferrer">Matthew Macauley</a><a href="https://www.clemson.edu/science/academics/departments/mathstat/" target="_blank" rel="noopener noreferrer">Clemson University</a></div><div class="va-social"><a href="https://www.linkedin.com/in/matthew-macauley-7a1a2012/" aria-label="LinkedIn" title="LinkedIn" target="_blank" rel="noopener noreferrer"><svg aria-hidden="true" width="16" height="21" viewBox="0 0 24 24"><path fill="#0a66c2" fill-rule="evenodd" d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.13 1.45-2.13 2.94v5.67H9.35V9h3.42v1.56h.05c.47-.9 1.64-1.85 3.37-1.85 3.6 0 4.26 2.37 4.26 5.46zM5.34 7.43a2.07 2.07 0 1 1 0-4.14 2.07 2.07 0 0 1 0 4.14zM7.12 20.45H3.56V9h3.56zM22.2 0H1.8Q0 0 0 1.8v20.4Q0 24 1.8 24h20.4q1.8 0 1.8-1.8V1.8Q24 0 22.2 0"/></svg></a><a href="https://x.com/VisualAlgebra" aria-label="X" title="X" target="_blank" rel="noopener noreferrer"><svg aria-hidden="true" width="16" height="21" viewBox="0 0 24 24"><path fill="#182e37" fill-rule="evenodd" d="M18.9 1.2h3.7l-8.1 9.3L24 22.8h-7.45l-5.84-7.64-6.69 7.64H.3l8.68-9.93L0 1.2h7.64l5.28 6.98zM17.85 20.64h2.06L6.52 3.25H4.3z"/></svg></a><a href="https://bsky.app/profile/visualalgebra.bsky.social" aria-label="Bluesky" title="Bluesky" target="_blank" rel="noopener noreferrer"><svg aria-hidden="true" width="16" height="21" viewBox="0 0 24 24"><path fill="#1185fe" fill-rule="evenodd" d="M12 10.8C10.9 8.6 7.9 4.5 5.1 2.5 2.4.6 1.4.9.7 1.3 0 1.7 0 3 0 3.7s.4 5.7.7 6.5c.9 2.9 4.1 3.8 7.1 3.3-5.2.9-6.6 3.7-3.7 6.6 5.6 5.8 7.3-1.2 7.9-3.6.6 2.4 2.3 9.4 7.9 3.6 2.9-2.9 1.5-5.7-3.7-6.6 3 .5 6.2-.4 7.1-3.3.3-.8.7-5.8.7-6.5s0-2-.7-2.4c-.7-.4-1.7-.7-4.4 1.2-2.8 2-5.8 6.1-6.9 8.3Z"/></svg></a><a href="https://www.youtube.com/channel/UCH1cV4RtgI_N97M8jepiUzw" aria-label="Professor Macauley on YouTube" title="Professor Macauley on YouTube" target="_blank" rel="noopener noreferrer"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24"><path fill="#ed0014" fill-rule="evenodd" d="M12 3.5C1 3.5 0 3.5 0 12s1 8.5 12 8.5S24 20.5 24 12 23 3.5 12 3.5zM9.6 8.4l6.3 3.6-6.3 3.6z"/></svg></a></div></div>
-    <nav class="va-links" aria-label="Visual Algebra resources"><strong>Visual Algebra:</strong> <a href="https://www.math.clemson.edu/~macaule/visualalgebra/index.html" target="_blank" rel="noopener noreferrer">Book</a><a href="https://www.math.clemson.edu/~macaule/visualalgebra/index.html" target="_blank" rel="noopener noreferrer">Course materials</a><a href="https://visual-algebra.github.io/" target="_blank" rel="noopener noreferrer">Apps</a><a href="https://www.math.clemson.edu/~macaule/visualalgebra/youtube/index.html" target="_blank" rel="noopener noreferrer">Videos</a></nav>
+    <nav class="va-links" aria-label="Visual Algebra resources"><strong>Visual Algebra:</strong> <a href="https://www.math.clemson.edu/~macaule/visualalgebra/index.html" target="_blank" rel="noopener noreferrer">Book</a><a href="https://www.math.clemson.edu/~macaule/visualalgebra/index.html" target="_blank" rel="noopener noreferrer">Course materials</a><a href="https://visual-algebra.github.io/">Apps</a><a href="https://www.math.clemson.edu/~macaule/visualalgebra/youtube/index.html" target="_blank" rel="noopener noreferrer">Videos</a></nav>
       <small class="va-credit">The educational materials are licensed under <a rel="license" href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank">Creative Commons CC BY-NC 4.0</a> for noncommercial use with attribution. <button type="button" id="va-open" aria-haspopup="dialog">How to cite</button>
     </small>
   </footer>
@@ -3307,6 +3324,16 @@ if(typeof module!=='undefined')module.exports=Draw;
 </script>
 <script>
 'use strict';
+// Use the same fixed content as the example chooser.
+const exampleNote=document.getElementById('va-example');
+function showExample(title,description){
+  exampleNote.hidden=!title;
+  exampleNote.firstElementChild.innerHTML=title?'<strong>'+title+'</strong> '+description:'';
+}
+exampleNote.querySelector('button').addEventListener('click',event=>{
+  event.stopPropagation();
+  showExample();
+});
 const $=q=>document.querySelector(q);
 const join=(arr,fn)=>arr.map(fn).join('');
 const btn=(doit,text,cls='',attr='')=>'<button type="button" class="'+cls+'" data-do="'+doit+'" '+attr+'>'+text+'</button>';
@@ -3347,11 +3374,23 @@ function create(key,kind='subgroups',id){
   s.word=x=>d.word(x,s.notation);s.name=h=>d.name(h,s);s.point=i=>Draw.label(s,i);
   return s;
 }
+// The catalogue and a starter can link to the same group.
+let selectedExample;
+document.addEventListener('click',event=>{
+  const link=event.target.closest('a.starter');
+  if(link&&!event.metaKey&&!event.ctrlKey&&!event.shiftKey&&!event.altKey)
+    selectedExample=link.hash.slice(1).replace(/\/left$/,'');
+});
 function loadPage(){
   const bits=location.hash.slice(1).split('/');
   side=bits.at(-1)==='left'?(bits.pop(),'left'):'right';
   if(dialog.open)dialog.close();
   window.scrollTo(0,0);
+  const key=bits.join('/');
+  if(selectedExample===key)history.replaceState({example:key},'');
+  selectedExample=null;
+  const ex=history.state?.example===key && examples.find(([path])=>path===key);
+  showExample(ex && exampleTitle(ex[1]),ex?.[2]);
   if(!bits[0]||bits[0]==='home')return home();
   panels=bits.join('/').split('+').slice(0,2).map(part=>{
     const [key,k,id]=part.split('/');
@@ -3388,7 +3427,11 @@ function render(){
   $('#panels').className=pair?'pair':'';
   $('#panels').innerHTML=join(panels,(s,k)=>'<article data-panel="'+k+'">'+panel(s,k)+'</article>');
   const hash=panels.map(s=>s.G.key+'/'+s.kind+(s.kind==='cosets'?'/'+s.H.id:'')).join('+')+(side==='left'?'/left':'');
-  if(location.hash!=='#'+hash)history.replaceState(null,'','#'+hash);
+  if(location.hash!=='#'+hash){
+    const keep=history.state?.example===hash.replace(/\/left$/,'');
+    if(!keep)showExample();
+    history.replaceState(keep?history.state:null,'','#'+hash);
+  }
   panels.forEach((s,k)=>{
     s.el=$('[data-panel="'+k+'"]');
     highlight(s,s.pin);
@@ -3846,7 +3889,7 @@ document.addEventListener('click',e=>{
     case 'family':case 'byorder':byOrder=cmd==='byorder';return groupsMenu(s);
     case 'pick':panels[active]=create(arg,s.kind);break;
     case 'examples':return modal('Examples',join(examples,([hash,title,desc],i)=>btn('example:'+i,exampleTitle(title)+'<small>'+desc+'</small>','example')));
-    case 'example':dialog.close();location.hash=examples[n][0]+(side==='left'?'/left':'');loadPage();window.scrollTo(0,0);return;
+    case 'example':dialog.close();selectedExample=examples[n][0];history.pushState(null,'','#'+selectedExample+sideSuffix());loadPage();window.scrollTo(0,0);return;
     case 'compare':{
       const copy=create(G.key,s.kind,s.H.id);
       for(const k of Object.keys(copy))if(typeof copy[k]!=='function')copy[k]=Array.isArray(s[k])?s[k].slice():s[k];

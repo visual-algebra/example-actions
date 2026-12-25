@@ -1,4 +1,14 @@
 'use strict';
+// Use the same fixed content as the example chooser.
+const exampleNote=document.getElementById('va-example');
+function showExample(title,description){
+  exampleNote.hidden=!title;
+  exampleNote.firstElementChild.innerHTML=title?'<strong>'+title+'</strong> '+description:'';
+}
+exampleNote.querySelector('button').addEventListener('click',event=>{
+  event.stopPropagation();
+  showExample();
+});
 const $=q=>document.querySelector(q);
 const join=(arr,fn)=>arr.map(fn).join('');
 const btn=(doit,text,cls='',attr='')=>'<button type="button" class="'+cls+'" data-do="'+doit+'" '+attr+'>'+text+'</button>';
@@ -39,11 +49,23 @@ function create(key,kind='subgroups',id){
   s.word=x=>d.word(x,s.notation);s.name=h=>d.name(h,s);s.point=i=>Draw.label(s,i);
   return s;
 }
+// The catalogue and a starter can link to the same group.
+let selectedExample;
+document.addEventListener('click',event=>{
+  const link=event.target.closest('a.starter');
+  if(link&&!event.metaKey&&!event.ctrlKey&&!event.shiftKey&&!event.altKey)
+    selectedExample=link.hash.slice(1).replace(/\/left$/,'');
+});
 function loadPage(){
   const bits=location.hash.slice(1).split('/');
   side=bits.at(-1)==='left'?(bits.pop(),'left'):'right';
   if(dialog.open)dialog.close();
   window.scrollTo(0,0);
+  const key=bits.join('/');
+  if(selectedExample===key)history.replaceState({example:key},'');
+  selectedExample=null;
+  const ex=history.state?.example===key && examples.find(([path])=>path===key);
+  showExample(ex && exampleTitle(ex[1]),ex?.[2]);
   if(!bits[0]||bits[0]==='home')return home();
   panels=bits.join('/').split('+').slice(0,2).map(part=>{
     const [key,k,id]=part.split('/');
@@ -80,7 +102,11 @@ function render(){
   $('#panels').className=pair?'pair':'';
   $('#panels').innerHTML=join(panels,(s,k)=>'<article data-panel="'+k+'">'+panel(s,k)+'</article>');
   const hash=panels.map(s=>s.G.key+'/'+s.kind+(s.kind==='cosets'?'/'+s.H.id:'')).join('+')+(side==='left'?'/left':'');
-  if(location.hash!=='#'+hash)history.replaceState(null,'','#'+hash);
+  if(location.hash!=='#'+hash){
+    const keep=history.state?.example===hash.replace(/\/left$/,'');
+    if(!keep)showExample();
+    history.replaceState(keep?history.state:null,'','#'+hash);
+  }
   panels.forEach((s,k)=>{
     s.el=$('[data-panel="'+k+'"]');
     highlight(s,s.pin);
@@ -538,7 +564,7 @@ document.addEventListener('click',e=>{
     case 'family':case 'byorder':byOrder=cmd==='byorder';return groupsMenu(s);
     case 'pick':panels[active]=create(arg,s.kind);break;
     case 'examples':return modal('Examples',join(examples,([hash,title,desc],i)=>btn('example:'+i,exampleTitle(title)+'<small>'+desc+'</small>','example')));
-    case 'example':dialog.close();location.hash=examples[n][0]+(side==='left'?'/left':'');loadPage();window.scrollTo(0,0);return;
+    case 'example':dialog.close();selectedExample=examples[n][0];history.pushState(null,'','#'+selectedExample+sideSuffix());loadPage();window.scrollTo(0,0);return;
     case 'compare':{
       const copy=create(G.key,s.kind,s.H.id);
       for(const k of Object.keys(copy))if(typeof copy[k]!=='function')copy[k]=Array.isArray(s[k])?s[k].slice():s[k];
