@@ -2856,11 +2856,12 @@ const Draw=(()=>{
       A4:[440,680,0,isRight?372:248,isRight?248:372,124,510,isRight?680:850,isRight?850:680,440],
       Dic6:[241,87,334,422,510,87,241,241],
       Q8:[270,135,270,405,270,270],
-      D3:[242,103,211,325,439,242],
+      // The six sites above ⟨r³⟩ in the Dic₆ lattice, at 2/3 scale.
+      D3:[224,112,224+112/3,224+392/3,448,224],
       D4:G.key==='D4'?subs.map(h=>270+125*h.col):null,
       D5:[236,83,176,263,350,437,524,166]
     };
-    const levels=a4?[0,184,276,368,552]:columns[G.key]?orders.map((_,i)=>(G.key==='D4'?120:99)*i):
+    const levels=G.key==='D3'?[0,112,192,336]:a4?[0,184,276,368,552]:columns[G.key]?orders.map((_,i)=>(G.key==='D4'?120:99)*i):
       geo.ys.map(y=>y-geo.ys[0]);
     // Give shallow lattices room for loops and the arcs spanning wide rows.
     const widen=G.key==='Dic12'?1.25:/^SA/.test(G.key)?1.4:1;
