@@ -180,7 +180,7 @@ function panel(s,k){
     (cos&&!cover?'<div class="quick-sym"><span>Aut<sub>'+m('G')+'</sub> ≅ '+m(a.aut.type)+'</span>'+
        choose('symmetry','Play a symmetry',opt('','Play a symmetry…','')+join(a.aut.blue,(v,i)=>opt(i,'H ↦ '+s.d.plain(s.point(v))+' · order '+Actions.cycles(a.aut.symmetries[i])[0].length,-1)))+'</div>':'')+
     (cos&&s.members?'<div class="member-list">'+join(a.points,i=>'<button data-p="'+i+'">'+m(s.point(i)+' = '+s.d.set(a.cos.sets[i],s))+'</button>')+'</div>':'')+connections(s)+'</section>';
-  const board='<section class="sheet switchboard"><div class="row"><h2>Group switchboard</h2>'+btn('cycle','Cycles','choose push',on(s.cycle))+'</div>'+
+  const board='<section class="sheet switchboard"><div class="row"><h2>Group switchboard</h2>'+AnimationExport.button+btn('cycle','Cycles','choose push',on(s.cycle))+'</div>'+
     '<div class="buttons">'+join(G.elements,g=>'<button class="g" data-g="'+g+'" title="Play '+s.d.plain(s.word(g))+' · Order '+G.order(g)+'">'+m(s.word(g))+'</button>')+'</div><div class="readout">Hover to see fixed points. Click to play a permutation.</div></section>';
   const picker=cos||s.lattice?lattice(s):'';
   const table=tableView(s);
@@ -256,7 +256,7 @@ function shoeboxes(s){
   s.proof=false;
   const cell=Math.max(32,Math.min(125,13+8*Math.max(...G.elements.map(g=>s.word(g).length))));
   return '<section class="sheet shoebox"><div class="row"><h2>Orbit counting with shoeboxes</h2>'+
-    btn('collect','▷ Collect blue boxes','primary push')+btn('boxes','×','choose','aria-label="Hide shoeboxes"')+'</div>'+
+    btn('collect','▷ Collect blue boxes','primary push')+AnimationExport.button+btn('boxes','×','choose','aria-label="Hide shoeboxes"')+'</div>'+
     '<p>One partition per '+(elem?'element '+m('x')+', by left cosets of '+m('⟨x⟩')+'. The circled entry is '+m('x')+'. Blue entries centralize '+m('x'):'subgroup '+m('K')+', by its left cosets. Blue entries normalize '+m('K'))+'. Each blue entry is a checkmark in that column.</p>'+
     join(a.orbits,(o,j)=>{
       const size=a.stab[o[0]].members.length,blocks=o.map(i=>Actions.boxes(a,i));
@@ -272,7 +272,7 @@ function shoeboxes(s){
       return '<div class="proof-row" style="--cols:'+cols+';--cell:'+cell+'px;--wide:'+Math.max(278,((inner*cell+2)*cols+20)*o.length)+'px"><div class="row"><b>Orbit '+(j+1)+'</b> '+o.length+' × '+size+' = '+G.size+' blue entries'+btn('gather:'+j,'Collect orbit','choose push')+'</div><div class="box-index">'+m(rep)+' &nbsp;·&nbsp; '+index+'</div><div class="partitions">'+source+'</div></div>';
     })+'<p class="proof-total">'+a.orbits.length*G.size+' blue entries ÷ '+G.size+' = '+plural(a.orbits.length,'orbit')+'. For each orbit, |'+m('O')+'| · |stab('+m('s')+')| = |'+m('G')+'|.</p></section>';
 }
-function collect(row,back=false){
+function collect(row,back=false,continuing=false){
   if(back){row.querySelector('.partitions').innerHTML=row.original;row.querySelector('button').textContent='Collect orbit';row.original=null;return}
   const holder=row.querySelector('.partitions');
   holder.querySelectorAll('.lit').forEach(n=>n.classList.remove('lit'));
@@ -289,6 +289,8 @@ function collect(row,back=false){
   const after=nodes.map(el=>el.getBoundingClientRect());
   const duration=matchMedia('(prefers-reduced-motion: reduce)').matches?0:1050;
   nodes.forEach((el,i)=>el.animate([{transform:'translate('+(before[i].x-after[i].x)+'px,'+(before[i].y-after[i].y)+'px)'},{transform:'none'}],{duration,easing:'ease-in-out'}));
+  if(duration)AnimationExport.watch('Collect blue boxes',()=>AnimationExport.snapshot([],
+    row.querySelectorAll('.partition > b,.block')),continuing?1550:1170,continuing);
 }
 async function gather(s,j){
   const rows=[...s.el.querySelectorAll('.proof-row')];
@@ -303,7 +305,7 @@ async function gather(s,j){
       if(!row.isConnected)return;
       if(row.original)continue;
       row.scrollIntoView({block:'nearest',behavior:'instant'});
-      collect(row);
+      collect(row,false,true);
       if(!matchMedia('(prefers-reduced-motion: reduce)').matches)await new Promise(r=>setTimeout(r,1440));
     }
     button.disabled=false;
@@ -372,6 +374,8 @@ function play(s,perm,tag,g){
       {transform:at(u,v),offset:.74},{transform:at(u,v),offset:.92,opacity:1},{transform:at(u,v),opacity:0}],{duration,easing:'ease-in-out'});
     if(i===j)node.querySelector('.face').animate([{fill:'#73e0ba'},{fill:'#ccf5e2'}],{duration});
   });
+  if(duration)AnimationExport.watch('Permutation · '+s.G.key,
+    ()=>AnimationExport.snapshot(s.el.querySelectorAll('.graph .canvas > svg')),duration+60);
   s.el.querySelector('.readout').innerHTML=tag+' '+cycleText(s,perm);
 }
 function modal(title,body,cls=''){
@@ -512,6 +516,13 @@ function mapView(s,mode,i){
     if(mode==='conjugates')s.focus=target.orbits.findIndex(o=>o.includes(image[0])&&o.length===image.length);
     render();
   };
+  AnimationExport.bind(dialog.querySelector('.controls'),()=>{
+    const original=range.value,playing=!!frame,back=direction<0;
+    stop();
+    return {name:text[0]+(back?' · Reverse':''),duration:3400,
+      frame(t){range.value=1000*(back?1-t:t);draw();return AnimationExport.snapshot(movie.children)},
+      restore(){range.value=original;draw();if(playing&&dialog.open)start()}};
+  });
   cancelMotion=stop;draw();
   if(mode!=='collapse'&&mode!=='conjugates'&&!matchMedia('(prefers-reduced-motion: reduce)').matches)start();
 }

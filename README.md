@@ -4,6 +4,10 @@
 
 Open [index.html](index.html) directly in a browser, or use the [single-file edition](dist/Group%20action%20explorer.html). Both work offline. The home page offers starter examples, comparisons, and over 50 nonabelian groups from Small group explorer. Browse by family or order and select a group to open its subgroup lattice. Choose **Home** to return.
 
+## Saving an animation
+
+In an animation window, **Export** saves the full map in the current playback direction. After a switchboard move or a shoebox collection, **Export** saves that motion. Choose **MP4 video** for full HD playback or **Animated GIF** for a continuous loop. MP4 appears when the browser can encode H.264. The browser creates the file locally, including in the standalone edition.
+
 ## Getting started
 
 - Choose the group name to browse by family or order. **Right action** or **Left action** explains how to read products and lets you switch conventions. **Examples** opens classroom examples and comparisons.
