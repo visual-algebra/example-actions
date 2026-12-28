@@ -360,6 +360,8 @@ function highlight(s,mark){
     p!=null?'stab('+m(s.point(p))+') = '+m(s.d.set(stab.members,s)):s.cycle?'Select a button to see its cycles.':'Hover to see fixed points. Click to play a permutation.';
 }
 function play(s,perm,tag,g){
+  // A second press interrupts the previous permutation.
+  s.el.querySelectorAll('.graph .travel-copy').forEach(el=>el.remove());
   const nodes=s.el.querySelectorAll('.graph .node');
   const duration=matchMedia('(prefers-reduced-motion: reduce)').matches?0:1150;
   const points=s.plan.pts;
@@ -370,9 +372,24 @@ function play(s,perm,tag,g){
     const [x,y]=points[i],[u,v]=points[j],dx=u-x,dy=v-y;
     const len=Math.hypot(dx,dy),k=len?Math.min(.26,60/len):0;
     const at=(x,y)=>'translate('+x+'px,'+y+'px)';
-    node.animate([{transform:at(x,y)},{transform:at((x+u)/2-k*dy,(y+v)/2+k*dx),offset:.38},
-      {transform:at(u,v),offset:.74},{transform:at(u,v),offset:.92,opacity:1},{transform:at(u,v),opacity:0}],{duration,easing:'ease-in-out'});
-    if(i===j)node.querySelector('.face').animate([{fill:'#73e0ba'},{fill:'#ccf5e2'}],{duration});
+    if(i===j){
+      node.querySelector('.face').animate([{fill:'#73e0ba'},{fill:'#ccf5e2'}],{duration});
+      return;
+    }
+    if(!duration)return;
+    // Keep a stationary copy underneath once the permutation reaches
+    // its endpoints. Fading to an empty graph made the labels flash.
+    const copy=node.cloneNode(true);
+    copy.classList.add('travel-copy');
+    for(const key of ['data-site','data-p','tabindex','role'])copy.removeAttribute(key);
+    copy.setAttribute('aria-hidden','true');copy.style.pointerEvents='none';
+    node.parentElement.append(copy);
+    node.animate([{opacity:0},{opacity:0,offset:.75},{opacity:1,offset:.86},{opacity:1}],{duration});
+    const trip=copy.animate([{transform:at(x,y),easing:'ease-in'},
+      {transform:at((x+u)/2-k*dy,(y+v)/2+k*dx),offset:.375,easing:'ease-out'},
+      {transform:at(u,v),offset:.75,opacity:1},{transform:at(u,v),offset:.82,opacity:1},
+      {transform:at(u,v),opacity:0}],{duration,fill:'forwards'});
+    trip.onfinish=()=>copy.remove();
   });
   if(duration)AnimationExport.watch('Permutation · '+s.G.key,
     ()=>AnimationExport.snapshot(s.el.querySelectorAll('.graph .canvas > svg')),duration+60);
@@ -485,7 +502,8 @@ function mapView(s,mode,i){
   const mix=(a,b,t)=>a+(b-a)*t;
   const col=i=>mode==='conjugates'?Draw.cosetColor(i===map[0]):Draw.fiber(image.indexOf(i));
   function draw(){
-    const t=+range.value/1000,b=t*t*(3-2*t);
+    // Reach the target coordinates before blending the two label sets.
+    const t=+range.value/1000,travel=Math.min(1,t/.8),b=travel*travel*(3-2*travel);
     const pts=p.pts.map(([l,h],j)=>[mix(l-x,q.pts[map[j]][0]-u,b),mix(h-y,q.pts[map[j]][1]-v,b)]);
     const rx=p.rx.map((w,j)=>mix(w,q.rx[map[j]],b));
     const w=mix(p.box[2],q.box[2],b),h=mix(p.box[3],q.box[3],b);
