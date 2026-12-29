@@ -98,6 +98,8 @@ function viewHash(s,view){
     if(s[k]!=null&&s[k]!=='')opts.set(k,s[k]);
   return '#'+actionRoute(s)+sideSuffix()+'?'+opts;
 }
+const texButton=view=>btn('tex:'+view,'Download TikZ','outlink tex-download',
+  'title="Save the complete diagram as a standalone .tex file with editable TikZ code"');
 function viewLink(s,view){
   if(detached)return '<a class="outlink" href="#'+actionRoute(s)+sideSuffix()+'">Full app</a>';
   return '<a class="outlink popout" target="_blank" rel="noopener" title="Open this diagram in its own tab" href="'+viewHash(s,view)+'">Pop out '+icon('M14 4h6v6M20 4L10 14M10 5H4v15h15v-6')+'</a>';
@@ -221,7 +223,7 @@ function canvas(s,p,picker=false){
   const svg=Draw.figure(s,p,picker);
   const largeGrid=(p.classes||p.byOrbit)&&(p.box[2]>950||p.box[3]>800);
   if(!detached&&!largeGrid&&!p.reference&&(!p.lattice||s.G.subgroups.length<90))return '<div class="canvas">'+svg+'</div>';
-  const jump=p.lattice?choose('locate','Find a subgroup',opt('','Find a subgroup…','')+
+  const jump=p.lattice?choose('locate','Zoom to subgroup',opt('','Zoom to subgroup…','')+
     join(s.G.subgroups,h=>opt(h.id,s.d.plain(s.name(h))+' · order '+h.members.length,null))):'';
   const zoom=p.lattice&&s.latticeZoom;
   const width=p.box[2]*(p.byOrbit?1:p.reference?(p.lattice ? .73 : 18/p.fontSize):.76);
@@ -309,7 +311,7 @@ function panel(s,k){
   const candidates=visible.length?visible:s.gens;
   const initial=s.permutation??s.pin?.g??candidates.find(g=>p.ids.some(i=>view.a.perms[g][i]!==i))??candidates[0];
   const playback='<div class="row playback">'+btn('animate','▶ Animate '+m(s.word(initial)),'choose','data-initial="'+initial+'" title="Play this permutation here. Choose another element on the switchboard."')+'</div>';
-  const title='<div class="row heading"><h2>'+(detached?m(G.type)+' · ':'')+caption+'</h2>'+m(formula(s))+(cos?'':playback)+'<span class="push">'+viewLink(s,'graph')+'</span>'+btn('expand',expand,'icon-btn','aria-label="Enlarge action graph"')+'</div>';
+  const title='<div class="row heading"><h2>'+(detached?m(G.type)+' · ':'')+caption+'</h2>'+m(formula(s))+(cos?'':playback)+'<span class="push">'+texButton('graph')+viewLink(s,'graph')+'</span>'+btn('expand',expand,'icon-btn','aria-label="Enlarge action graph"')+'</div>';
   const tools='<div class="row options"><div class="keys">'+graphKeys(s)+'</div><div>'+layout+ordering+orbit+btn('display',settings+' Display','choose')+'</div></div>';
   const captionLine='<div class="caption" aria-live="polite"></div>';
   const graph='<section class="sheet graph">'+title+tools+
@@ -333,7 +335,7 @@ function lattice(s){
   const reps=G.subgroups.filter(h=>h.rep===h.id);
   const picker=k?choose('representative','One representative per conjugacy class',opt('',reps.length+' classes…','')+
     join(reps,h=>opt(h.id,s.d.plain(s.name(h))+' · index '+h.index,null))):'';
-  return '<section class="sheet lattice"><div class="row heading"><h2>'+(k?'Choose a subgroup':'Subgroup lattice')+'</h2>'+btn('types',s.types?'Generators':'Isomorphism types','choose push')+viewLink(s,'lattice')+btn('biglat',expand,'icon-btn','aria-label="Enlarge lattice"')+'</div>'+
+  return '<section class="sheet lattice"><div class="row heading"><h2>'+(k?'Choose a subgroup':'Subgroup lattice')+'</h2>'+btn('types',s.types?'Generators':'Isomorphism types','choose push')+texButton('lattice')+viewLink(s,'lattice')+btn('biglat',expand,'icon-btn','aria-label="Enlarge lattice"')+'</div>'+
    canvas(s,Draw.lattice(s,true),true)+
    (k?'<div class="interval-key">'+picker+btn('pickerClasses','Conjugacy classes','choose',on(s.pickerClasses)+' title="Outline conjugate subgroups. They give isomorphic coset actions."')+'<span class="dot teal"></span>'+m('H')+(k.N===H?' = '+m('N_G(H)'):'<span class="dot blue"></span>'+m('H < K ≤ N_G(H)'))+'<span class="push">'+m('N_G(H) = '+s.name(k.N))+'</span></div>':'')+'</section>';
 }
@@ -901,10 +903,15 @@ document.addEventListener('click',e=>{
     case 'autos':return autos(s);
     case 'collect':return gather(s);
     case 'gather':return gather(s,n);
+    case 'tex':{
+      const picker=arg==='lattice';
+      const svg=s.el.querySelector((picker?'.lattice':'.graph')+' .canvas > svg.figure');
+      return DiagramTeX.save(svg,[G.key,picker?'lattice':s.kind,s.kind==='cosets'?s.H.id:'',side].filter(Boolean).join('-'));
+    }
     case 'expand':case 'biglat':case 'bigtable':{
       const source=s.el.querySelector(cmd==='expand'?'.graph .canvas':cmd==='biglat'?'.lattice .canvas':'.scroll');
       return modal(m(G.type)+' · '+(cmd==='bigtable'?s.orders?'Order table':'Fixed point table':cmd==='expand'?'Action graph':'Subgroup lattice'),
-        cmd==='bigtable'?'<div class="fulltable">'+source.innerHTML+'</div>':'<div class="large">'+source.innerHTML+'</div><div class="row"><label>Zoom <input aria-label="Zoom" type="range" min="1" max="'+(source.classList.contains('pan-lattice')?16:4)+'" step=".1" value="1" data-change="zoom"></label></div>','wide');
+        cmd==='bigtable'?'<div class="fulltable">'+source.innerHTML+'</div>':'<div class="large">'+source.innerHTML+'</div><div class="row"><label>Zoom <input aria-label="Zoom" type="range" min="1" max="'+(source.classList.contains('pan-lattice')?16:4)+'" step=".1" value="1" data-change="zoom"></label>'+texButton(cmd==='expand'?'graph':'lattice')+'</div>','wide');
     }
     case 'sym':{
       if(showingCover(s)){s.layout='auto';render()}

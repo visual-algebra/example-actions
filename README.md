@@ -4,6 +4,10 @@
 
 Open [index.html](index.html) directly in a browser, or use the [single-file edition](dist/Group%20action%20explorer.html). Both work offline. Each home card has a featured action and two starter examples. **More** expands the rest of that action’s examples. Browse all 80 nonabelian groups from Small group explorer by family or order and select a group to open its subgroup lattice. Choose **Home** to return.
 
+## Saving a diagram
+
+**Zoom to subgroup…** centers and highlights a subgroup without changing the action. **Download TikZ** saves the complete diagram, including areas outside the zoomed view. Compile the standalone `.tex` file or copy its color definitions and `tikzpicture` into a document that loads `tikz` and `amssymb`.
+
 ## Saving an animation
 
 The **Animations** section of a coset graph groups the playback controls. **Collapse Cayley graph**, **Cosets → conjugates**, and **Change representative** each open a player with a separate export. Change representative appears when the subgroup has distinct conjugates.
