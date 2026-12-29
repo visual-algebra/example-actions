@@ -10,7 +10,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
       for(const direction of ['right','left'])for(const {key} of Actions.entries){
         side=direction;
         const s=create(key,'subgroups');
-        if(!s.G.reference&&key!=='Q32')continue;
+        if(!s.G.reference&&!['Q32','D16'].includes(key))continue;
         panels=[s];render();
         const svg=s.el.querySelector('.graph svg.figure');
         const nodes=[...svg.querySelectorAll('.sub')].map(n=>{
@@ -44,7 +44,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
     });
     console.log(rows.length,'lattices');
     for(const {key,hits,crowded} of rows)if(hits.length||crowded.length)console.log(key,hits.length,crowded.length,JSON.stringify(hits.slice(0,3)),JSON.stringify(crowded.slice(0,2)));
-    assert.equal(rows.length,60);
+    assert.equal(rows.length,62);
     assert.equal(rows.flatMap(r=>r.hits).length,0);
     assert.equal(rows.flatMap(r=>r.crowded).length,0);
   }finally{await b.close()}

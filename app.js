@@ -87,8 +87,46 @@ document.addEventListener('click',event=>{
   event.preventDefault();
   navigate(link.hash.slice(1).replace(/\/left$/,''),link.dataset.section,link.dataset.section==='examples');
 });
+// A shareable hash works for both the web and the standalone file.
+let detached='';
+const viewFlags=['loops','classLines','stabs','normal','types','inclusions','members','pickerClasses'];
+const actionRoute=s=>s.G.key+'/'+s.kind+(s.kind==='cosets'?'/'+s.H.id:'');
+function viewHash(s,view){
+  const opts=new URLSearchParams({pop:view});
+  for(const k of viewFlags)opts.set(k,+s[k]);
+  for(const k of ['gens','hidden','ordering','notation','layout','focus','permutation'])
+    if(s[k]!=null&&s[k]!=='')opts.set(k,s[k]);
+  return '#'+actionRoute(s)+sideSuffix()+'?'+opts;
+}
+function viewLink(s,view){
+  if(detached)return '<a class="outlink" href="#'+actionRoute(s)+sideSuffix()+'">Full app</a>';
+  return '<a class="outlink popout" target="_blank" rel="noopener" title="Open this diagram in its own tab" href="'+viewHash(s,view)+'">Pop out '+icon('M14 4h6v6M20 4L10 14M10 5H4v15h15v-6')+'</a>';
+}
+function restoreView(s,opts){
+  const {G}=s;
+  for(const k of viewFlags)if(opts.has(k))s[k]=opts.get(k)==='1';
+  const layout=opts.get('layout');
+  const layouts={elements:['classes','auto','cayley','cycles'],multiply:['auto','octagon'],subgroups:['auto','orbits'],cosets:['auto','cover','octagon']};
+  if(layouts[s.kind].includes(layout))s.layout=layout;
+  if(['auto','red','blue'].includes(opts.get('ordering')))s.ordering=opts.get('ordering');
+  const notation=opts.get('notation');
+  if(G.notation?Object.hasOwn(G.notation,notation):['rf','fr','st','perm','rs','sr','quat'].includes(notation))s.notation=notation;
+  const list=k=>[...new Set((opts.get(k)||'').split(',').map(Number).filter(g=>g>0&&G.elements.includes(g)))];
+  const gens=list('gens');
+  if(gens.length&&gens.length<=7&&G.generated(gens).id==='G')s.gens=gens;
+  s.hidden=list('hidden').filter(g=>s.gens.includes(g));
+  const focus=Number(opts.get('focus'));
+  if(opts.has('focus')&&Number.isInteger(focus)&&focus>=0&&focus<Actions.make(G,s.kind,s.H).orbits.length)s.focus=focus;
+  if(s.layout==='classes'&&opts.has('permutation')&&G.elements.includes(+opts.get('permutation')))s.permutation=+opts.get('permutation');
+  s.latticeZoom=false;
+  if(detached==='lattice')s.lattice=true;
+}
 function loadPage(){
-  const bits=location.hash.slice(1).split('/');
+  const [route,query]=location.hash.slice(1).split('?');
+  const opts=new URLSearchParams(query),bits=route.split('/');
+  detached=!route.includes('+')&&Actions.entries.some(e=>e.key===bits[0])&&['graph','lattice'].includes(opts.get('pop'))?opts.get('pop'):'';
+  document.body.dataset.pop=detached;
+  document.title='Group action explorer';
   side=bits.at(-1)==='left'?(bits.pop(),'left'):'right';
   if(dialog.open)dialog.close();
   window.scrollTo(0,0);
@@ -102,6 +140,10 @@ function loadPage(){
     if(!Actions.entries.some(e=>e.key===key))return create('A4');
     return create(key,Object.hasOwn(names,k)?k:'subgroups',/^[a-z0-9]+$/i.test(id||'')?id:null);
   });
+  if(detached){
+    restoreView(panels[0],opts);
+    document.title=panels[0].d.plain(panels[0].G.type)+' · '+(detached==='graph'?actionNames[panels[0].kind]:'Subgroup lattice');
+  }
   render();
 }
 // Balance orbit panels again when resizing or entering comparison mode.
@@ -154,7 +196,7 @@ function render(){
   $('#comparison-tools').innerHTML=controls;
   $('#panels').className=pair?'pair':'';
   $('#panels').innerHTML=join(panels,(s,k)=>'<article data-panel="'+k+'">'+panel(s,k)+'</article>');
-  const hash=panels.map(s=>s.G.key+'/'+s.kind+(s.kind==='cosets'?'/'+s.H.id:'')).join('+')+(side==='left'?'/left':'');
+  const hash=detached?viewHash(panels[0],detached).slice(1):panels.map(actionRoute).join('+')+(side==='left'?'/left':'');
   if(location.hash!=='#'+hash){
     const keep=history.state?.example===hash.replace(/\/left$/,'');
     if(!keep)showExample();
@@ -171,13 +213,14 @@ function render(){
 }
 function centerLattice(box,s,h){
   const target=box.querySelector('[data-h="'+h.id+'"],.sub[data-p="'+s.G.subgroups.indexOf(h)+'"]');
+  if(!target)return;
   const a=target.getBoundingClientRect(),b=box.getBoundingClientRect();
   box.scrollBy(a.left+a.width/2-b.left-b.width/2,a.top+a.height/2-b.top-b.height/2);
 }
 function canvas(s,p,picker=false){
   const svg=Draw.figure(s,p,picker);
   const largeGrid=p.classes&&(p.box[2]>950||p.box[3]>800);
-  if(!largeGrid&&!p.reference&&(!p.lattice||s.G.subgroups.length<90))return '<div class="canvas">'+svg+'</div>';
+  if(!detached&&!largeGrid&&!p.reference&&(!p.lattice||s.G.subgroups.length<90))return '<div class="canvas">'+svg+'</div>';
   const jump=p.lattice?choose('locate','Find a subgroup',opt('','Find a subgroup…','')+
     join(s.G.subgroups,h=>opt(h.id,s.d.plain(s.name(h))+' · order '+h.members.length,null))):'';
   const zoom=p.lattice&&s.latticeZoom;
@@ -217,6 +260,8 @@ function showPermutation(s,g){
   s.permutation=g;
   const graph=s.el.querySelector('.graph');
   graph.querySelector('.keys').innerHTML=graphKeys(s);
+  if(detached)history.replaceState(history.state,'',viewHash(s,detached));
+  else graph.querySelector('.popout').href=viewHash(s,'graph');
   graph.querySelector('.class-arrows').outerHTML=Draw.edges(s,s.a,s.plan);
   for(const b of s.el.querySelectorAll('.switchboard .g'))b.setAttribute('aria-pressed',+b.dataset.g===g);
   AnimationExport.clear(graph.querySelector('.playback'));
@@ -264,7 +309,7 @@ function panel(s,k){
   const candidates=visible.length?visible:s.gens;
   const initial=s.permutation??s.pin?.g??candidates.find(g=>p.ids.some(i=>view.a.perms[g][i]!==i))??candidates[0];
   const playback='<div class="row playback">'+btn('animate','▶ Animate '+m(s.word(initial)),'choose','data-initial="'+initial+'" title="Play this permutation here. Choose another element on the switchboard."')+'</div>';
-  const title='<div class="row heading"><h2>'+caption+'</h2>'+m(formula(s))+(cos?'':playback)+btn('expand',expand,'icon-btn push','aria-label="Enlarge action graph"')+'</div>';
+  const title='<div class="row heading"><h2>'+(detached?m(G.type)+' · ':'')+caption+'</h2>'+m(formula(s))+(cos?'':playback)+'<span class="push">'+viewLink(s,'graph')+'</span>'+btn('expand',expand,'icon-btn','aria-label="Enlarge action graph"')+'</div>';
   const tools='<div class="row options"><div class="keys">'+graphKeys(s)+'</div><div>'+layout+ordering+orbit+btn('display',settings+' Display','choose')+'</div></div>';
   const captionLine='<div class="caption" aria-live="polite"></div>';
   const graph='<section class="sheet graph">'+title+tools+
@@ -288,7 +333,7 @@ function lattice(s){
   const reps=G.subgroups.filter(h=>h.rep===h.id);
   const picker=k?choose('representative','One representative per conjugacy class',opt('',reps.length+' classes…','')+
     join(reps,h=>opt(h.id,s.d.plain(s.name(h))+' · index '+h.index,null))):'';
-  return '<section class="sheet lattice"><div class="row heading"><h2>'+(k?'Choose a subgroup':'Subgroup lattice')+'</h2>'+btn('types',s.types?'Generators':'Isomorphism types','choose push')+btn('biglat',expand,'icon-btn','aria-label="Enlarge lattice"')+'</div>'+
+  return '<section class="sheet lattice"><div class="row heading"><h2>'+(k?'Choose a subgroup':'Subgroup lattice')+'</h2>'+btn('types',s.types?'Generators':'Isomorphism types','choose push')+viewLink(s,'lattice')+btn('biglat',expand,'icon-btn','aria-label="Enlarge lattice"')+'</div>'+
    canvas(s,Draw.lattice(s,true),true)+
    (k?'<div class="interval-key">'+picker+btn('pickerClasses','Conjugacy classes','choose',on(s.pickerClasses)+' title="Outline conjugate subgroups. They give isomorphic coset actions."')+'<span class="dot teal"></span>'+m('H')+(k.N===H?' = '+m('N_G(H)'):'<span class="dot blue"></span>'+m('H < K ≤ N_G(H)'))+'<span class="push">'+m('N_G(H) = '+s.name(k.N))+'</span></div>':'')+'</section>';
 }
@@ -596,9 +641,10 @@ function exampleMenu(compareOnly=false){
 function preview(i,mini=false){
   const s=create(...examples[i][0].split('/'));
   s.a=Actions.make(s.G,s.kind,s.H);
+  if(mini)return actionThumbnail(s);
   // Use the live renderer unchanged. The enclosing link owns all interaction.
   const svg=Draw.figure(s,Draw.plan(s));
-  return svg.replace('class="figure','class="figure '+(mini?'preview':'overview'))
+  return svg.replace('class="figure','class="figure overview')
     .replace(/ (?:data-p|data-site|tabindex|role|aria-label)="[^"]*"/g,'')
     .replace('<svg ','<svg aria-hidden="true" ');
 }
@@ -826,10 +872,11 @@ document.addEventListener('click',e=>{
     case 'hide':s.hidden=s.hidden.includes(n)?s.hidden.filter(g=>g!==n):[...s.hidden,n];break;
     case 'fit':{
       const box=el.parentElement.nextElementSibling;
-      if(el.previousElementSibling&&G.reference){
+      if(el.previousElementSibling&&G.reference&&!detached){
         s.latticeZoom=!s.latticeZoom;
         render();return;
       }
+      if(detached&&box.classList.contains('fit'))box.style.setProperty('--sheet-width',Math.max(box.clientWidth*1.6,parseFloat(box.style.getPropertyValue('--sheet-width')))+'px');
       const fit=box.classList.toggle('fit');
       el.textContent=fit?'Zoom in':el.previousElementSibling?'Fit lattice':'Fit graph';
       if(!fit&&el.previousElementSibling)centerLattice(box,s,G.byId[el.previousElementSibling.value]||s.H);
@@ -889,12 +936,13 @@ document.addEventListener('change',e=>{
     const h=s.G.byId[e.target.value];
     let box=e.target.parentElement.nextElementSibling;
     if(!h)return highlight(s,s.pin);
-    if(s.G.reference&&!s.latticeZoom){
+    if(s.G.reference&&!s.latticeZoom&&!detached){
       const picker=!!box.querySelector('[data-h]');
       s.latticeZoom=true;render();
       box=s.el.querySelector((picker?'.lattice':'.graph')+' .pan-lattice');
       box.previousElementSibling.querySelector('select').value=h.id;
     }
+    if(detached)box.style.setProperty('--sheet-width',Math.max(box.clientWidth*1.6,parseFloat(box.style.getPropertyValue('--sheet-width')))+'px');
     box.classList.remove('fit');
     box.previousElementSibling.lastElementChild.textContent='Fit lattice';
     centerLattice(box,s,h);

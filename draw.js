@@ -629,7 +629,7 @@ const Draw=(()=>{
     }
     const scale=p.maxSize/26;
     jobs.sort((a,b)=>a.span-b.span||a.color-b.color||a.l-b.l);
-    const compact=p.reference||s.G.key==='Q32';
+    const compact=p.reference||s.G.key==='Q32'||s.G.key==='D16';
     const placed=[],tracks=new Map();
     for(const e of jobs){
       const {i,j,g,two,y,l,r,span}=e;
@@ -663,11 +663,11 @@ const Draw=(()=>{
         const shared=placed.filter(b=>b!==placed.at(-1)&&b.side===best.side&&(b.i===k||b.j===k)&&
           (b.l===l||b.r===r)).length;
         const loop=best.side<0&&s.loops&&gens.some(g=>a.perms[g][k]===k);
-        if(p.reference)return rx[k]*(loop ? .84:Math.max(.08,.67-shared*.29));
+        if(p.reference||s.G.key==='D16')return rx[k]*(loop ? .84:Math.max(.08,.67-shared*.29));
         return loop?rx[k]*.78:shared?0:rx[k]*.4;
       };
       const arch={...best,span,dir,start:anchor(i),end:anchor(j)};
-      if(p.reference){
+      if(p.reference||s.G.key==='D16'){
         // Penalize prolonged contact, not just intersections. Sample the
         // actual cubic at regular horizontal intervals in each rank.
         const id=y+':'+best.side;
@@ -705,7 +705,7 @@ const Draw=(()=>{
     const {pts,ry}=p,[x,y]=pts[i],[u,v]=pts[j];
     const {height,side,dir}=arch;
     const base=y+side*(ry[i]+2),apex=y+side*(Math.max(ry[i],ry[j])+2+height*4/3);
-    const delta=p.reference?Math.sign(u-x)*Math.min(Math.abs(u-x)*.16,height*arch.tangent):(u-x)*.22;
+    const delta=arch.tangent!=null?Math.sign(u-x)*Math.min(Math.abs(u-x)*.16,height*arch.tangent):(u-x)*.22;
     return [[x+dir*arch.start,base],[x+delta,apex],[u-delta,apex],[u-dir*arch.end,v+side*(ry[j]+2)]];
   }
   function latticeLoop(s,a,p,i,g,peers){
@@ -843,7 +843,7 @@ const Draw=(()=>{
       const arch=arches?.get(i+':'+g);
       if(i===j&&p.lattice){
         points=latticeLoop(s,a,p,i,g,peers);
-      }else if(arch&&(arch.span>1||p.reference)){
+      }else if(arch&&(arch.span>1||arch.tangent!=null)){
         points=archCurve(p,i,j,arch);
       }else if(i===j){
         const spacing=p.outward?.[i]==null?Math.min(1.92,2*Math.PI/peers.length):Math.min(1.55,3.2/(peers.length-1));
