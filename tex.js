@@ -45,13 +45,28 @@ const DiagramTeX=(()=>{
     }
     return path;
   }
-  function source(svg){
+  // The app draws arrowheads separately, so use the package's untipped strokes.
+  const edges={eRed:'rr',eBlue:'bb',eGreen:'gg',ePurple:'pp',eOrange:'oo'};
+  const packageColors=new Map(Object.entries({
+    '237,41,40':'eRed','22,75,224':'eBlue','48,162,20':'eGreen',
+    '158,67,205':'ePurple','224,122,3':'eOrange','196,206,207':'eGray',
+    '190,207,255':'boxBlue','255,193,190':'boxRed','223,225,227':'lightgray',
+    '180,220,250':'vBlue','246,193,174':'vOrange','175,230,206':'vGreen',
+    '227,200,246':'vPurple','248,223,135':'vYellow','255,255,255':'white',
+    '17,29,35':'black','38,55,60':'black'
+  }));
+  function packageMath(label){
+    return label.replaceAll('\\langle ','\\<').replaceAll('\\rangle','\\>')
+      .replace(/\\mathbb\{([FZ])\}/g,'\\$1{}');
+  }
+  function source(svg,va=false){
     const box=svg.viewBox.baseVal,k=440/Math.max(box.width,box.height);
     const dim=v=>fmt(k*v)+'pt';
     const palette=new Map(),body=[];
     function color(value){
       if(!value||value==='none'||value==='transparent'||value.endsWith(', 0)'))return 'none';
       const rgb=value.match(/\d+/g).slice(0,3).join(',');
+      if(va&&packageColors.has(rgb))return packageColors.get(rgb);
       if(!palette.has(rgb))palette.set(rgb,'vaColor'+palette.size);
       return palette.get(rgb);
     }
@@ -73,11 +88,11 @@ const DiagramTeX=(()=>{
       if(el.localName==='text'){
         const size=parseFloat(css.fontSize);
         const options=['anchor=base','inner sep=0pt','text='+fill,'xscale='+fmt(xScale*size*k/10),'yscale='+fmt(yScale*size*k/10)];
-        body.push('\\node['+options.join(',')+'] at '+pt(val('x'),val('y'))+' {'+math(el)+'};');
+        body.push('\\node['+options.join(',')+'] at '+pt(val('x'),val('y'))+' {'+(va?packageMath(math(el)):math(el))+'};');
         return;
       }
       if(stroke==='none'&&fill==='none')return;
-      const opts=['draw='+stroke,'fill='+fill];
+      const opts=[va&&edges[stroke]||'draw='+stroke,'fill='+fill];
       if(opacity<1)opts.push('opacity='+fmt(opacity));
       if(stroke!=='none'){
         opts.push('line width='+dim(parseFloat(css.strokeWidth)*xScale));
@@ -101,8 +116,8 @@ const DiagramTeX=(()=>{
     }
     for(const child of svg.children)visit(child,new DOMMatrix(),1);
     return ['% Visual Algebra | Group action explorer',
-      '% Compile this file directly, or copy the tikzpicture into a document with tikz and amssymb.',
-      '\\documentclass[tikz,border=4pt]{standalone}','\\usepackage{amssymb}','\\begin{document}',
+      va?'% Requires visualalgebra.sty v0.2. Place it alongside this file.':'% Compile this file directly, or copy the tikzpicture into a document with tikz and amssymb.',
+      '\\documentclass[tikz,border=4pt]{standalone}',va?'\\usepackage{visualalgebra}':'\\usepackage{amssymb}','\\begin{document}',
       '\\begin{tikzpicture}[x=1pt,y=-1pt,line join=round,line cap=round,font=\\normalsize]',
       ...Array.from(palette,([rgb,id])=>'\\definecolor{'+id+'}{RGB}{'+rgb+'}'),
       ...body,'\\end{tikzpicture}','\\end{document}',''].join('\n');

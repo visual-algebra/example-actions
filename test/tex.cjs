@@ -15,6 +15,16 @@ const path=require('node:path'),{pathToFileURL}=require('node:url');
     const [dl]=await Promise.all([p.waitForEvent('download'),p.getByText('Download standalone .tex').click()]);
     const file=require('node:fs').readFileSync(await dl.path(),'utf8');
     assert.ok(file.includes(code));
+    const format=p.getByLabel('TikZ format');
+    assert.equal(await format.inputValue(),'generic');
+    await format.selectOption('va');
+    const custom=await p.locator('#tikz-view textarea').inputValue();
+    assert.ok(custom.includes('\\<r^{15}f\\>')&&custom.includes('\\path[rr,'));
+    const [va]=await Promise.all([p.waitForEvent('download'),p.getByText('Download standalone .tex').click()]);
+    const full=require('node:fs').readFileSync(await va.path(),'utf8');
+    assert.ok(full.includes('\\usepackage{visualalgebra}')&&full.includes(custom));
+    await format.selectOption('generic');
+    assert.equal(await p.locator('#tikz-view textarea').inputValue(),code);
     await p.keyboard.press("Escape");
     assert.equal(await p.locator("#tikz-view:visible").count(),0);
     assert.match(file,/\\begin\{tikzpicture\}/);
@@ -30,11 +40,14 @@ const path=require('node:path'),{pathToFileURL}=require('node:url');
         const s=create(key,kind);
         s.a=Actions.make(s.G,kind,s.H);
         host.innerHTML=Draw.figure(s,Draw.plan(s));
-        const svg=host.firstElementChild,output=DiagramTeX.source(svg);
+        const svg=host.firstElementChild;
+        for(const va of [false,true]){
+        const output=DiagramTeX.source(svg,va);
         count++;
         const nodes=svg.querySelectorAll('text');
         for(const n of nodes)for(const c of n.textContent)letters.add(c);
-        if((output.match(/\\node\[/g)||[]).length!==nodes.length||/NaN|Infinity|undefined|\$\$/.test(output))bad.push([key,kind]);
+        if((output.match(/\\node\[/g)||[]).length!==nodes.length||/NaN|Infinity|undefined|\$\$/.test(output))bad.push([key,kind,va]);
+        }
       }
       return {count,bad,chars:[...letters].join('')};
     });

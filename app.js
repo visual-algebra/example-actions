@@ -563,20 +563,36 @@ function play(s,perm,tag,g,explicit=false){
     ()=>AnimationExport.snapshot(s.el.querySelectorAll('.graph .canvas > svg')),duration+60);
   s.el.querySelector('.readout').innerHTML=tag+' '+cycleText(s,perm);
 }
-function viewTikZ(file,name){
+let tikzFormat='generic';
+function viewTikZ(svg,name){
   const box=document.createElement('dialog');
   box.id='tikz-view';
   box.setAttribute('aria-labelledby','tikz-title');
   box.innerHTML='<div class="dialog-head row"><h2 id="tikz-title">TikZ code</h2><button class="push choose" aria-label="Close">×</button></div>'+
-    '<div class="inside"><p>Paste this picture into a LaTeX document that loads <code>tikz</code> and <code>amssymb</code>.</p>'+
+    '<div class="inside"><label>Format <select aria-label="TikZ format"><option value="generic">Generic TikZ</option><option value="va">visualalgebra.sty</option></select></label><p class="requirements"></p>'+
     '<textarea aria-label="TikZ code" readonly wrap="off" spellcheck="false"></textarea>'+
     '<div class="row"><button class="primary">Copy TikZ</button><button class="outlink">Download standalone .tex</button><span role="status"></span></div></div>';
   const area=box.querySelector('textarea'),status=box.querySelector('[role=status]');
-  area.value=file.slice(file.indexOf('\\begin{tikzpicture}'),file.lastIndexOf('\\end{document}')).trim();
+  const format=box.querySelector('select');
+  format.value=tikzFormat;
+  let file;
+  function updateCode(){
+    tikzFormat=format.value;
+    const va=tikzFormat==='va';
+    file=DiagramTeX.source(svg,va);
+    box.querySelector('.requirements').textContent=va?
+      'Place visualalgebra.sty beside your document and load it with \\usepackage{visualalgebra}.':
+      'Add \\usepackage{tikz,amssymb} to your document preamble.';
+    status.textContent='';
+    area.value=file.slice(file.indexOf('\\begin{tikzpicture}'),file.lastIndexOf('\\end{document}')).trim();
+    area.select();
+    area.scrollTop=area.scrollLeft=0;
+  }
+  format.onchange=updateCode;
   box.querySelector('.choose').onclick=()=>box.close();
   box.onclick=e=>{if(e.target===box)box.close()};
   box.onclose=()=>box.remove();
-  box.querySelector('.outlink').onclick=()=>DiagramTeX.save(file,name);
+  box.querySelector('.outlink').onclick=()=>DiagramTeX.save(file,name+(format.value==='va'?'-visualalgebra':''));
   box.querySelector('.primary').onclick=async()=>{
     area.focus();area.select();
     try{
@@ -588,7 +604,7 @@ function viewTikZ(file,name){
   };
   document.body.append(box);
   box.showModal();
-  area.focus();area.select();
+  updateCode();
 }
 function modal(title,body,cls=''){
   cancelMotion();dialog.className=cls;
@@ -933,7 +949,7 @@ document.addEventListener('click',e=>{
     case 'tex':{
       const picker=arg==='lattice';
       const svg=s.el.querySelector((picker?'.lattice':'.graph')+' .canvas > svg.figure');
-      return viewTikZ(DiagramTeX.source(svg),[G.key,picker?'lattice':s.kind,s.kind==='cosets'?s.H.id:'',side].filter(Boolean).join('-'));
+      return viewTikZ(svg,[G.key,picker?'lattice':s.kind,s.kind==='cosets'?s.H.id:'',side].filter(Boolean).join('-'));
     }
     case 'expand':case 'biglat':case 'bigtable':{
       const source=s.el.querySelector(cmd==='expand'?'.graph .canvas':cmd==='biglat'?'.lattice .canvas':'.scroll');
