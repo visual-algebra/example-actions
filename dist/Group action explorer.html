@@ -8372,6 +8372,10 @@ const Draw=(()=>{
     // The coset picker has room above and below the wide reflection row.
     // Give most of it to the two ranks of the top Klein four interval.
     const tallPicker=picker&&G.key==='D16';
+    // Let the action use more of the panel height while retaining a
+    // wider base than the compact coset picker.
+    const wideAction=!picker&&G.key==='D16';
+    if(wideAction)levels.splice(0,levels.length,0,365,680,965,1350,1640);
     if(tallPicker)levels.splice(0,levels.length,0,460,865,1200,1510,1800);
     // Two successive levels of long arcs need room on *both* sides of
     // their shared gap, particularly in the 2-groups of order 32.
@@ -8387,7 +8391,7 @@ const Draw=(()=>{
     if(!picker&&s.ordering&&s.ordering!=='auto')reorder(s,pts);
     const k=s.a.aut,interval=picker&&k?k.interval:[];
     const names=subs.map(h=>s.types?h.type:s.name(h));
-    const maxSize=tallPicker?64:hex?38*widen:!G.custom||a4?26:Math.max(28,Math.min(picker?46:42,Math.round(breadth/(picker?20:31))));
+    const maxSize=tallPicker?64:wideAction?50:hex?38*widen:!G.custom||a4?26:Math.max(28,Math.min(picker?46:42,Math.round(breadth/(picker?20:31))));
     const rx=pts.map(([x,y],i)=>{
       if(hex){
         const h=subs[i];
@@ -8407,7 +8411,7 @@ const Draw=(()=>{
     const ry=pts.map(()=>hex?28*widen:Math.round(maxSize*.7));
     clearCovers(subs,pts,rx,ry);
     const xs=pts.map(p=>p[0]),height=levels.at(-1);
-    const margin=tallPicker?124:hexAction?135:hex?112*widen:G.key==='Dic6'?112:columns[G.key]&&!a4?78:Math.max(105,maxSize*3.4);
+    const margin=tallPicker?124:wideAction?144:hexAction?135:hex?112*widen:G.key==='Dic6'?112:columns[G.key]&&!a4?78:Math.max(105,maxSize*3.4);
     const left=Math.min(...xs)-margin,right=Math.max(...xs)+margin;
     const numberSize=tallPicker?52:hex?34*widen:Math.min(44,Math.max(21,Math.round((right-left)/38),Math.round(height/30)));
     const headingSize=hex?28*widen:Math.round(numberSize*.81);
@@ -8873,7 +8877,7 @@ const Draw=(()=>{
       const span=1+pts.filter(([t,z])=>z===y&&l<t&&t<r).length;
       jobs.push({i,j,g,color,two,y,l,r,span});
     }
-    const scale=p.maxSize/26;
+    const scale=(s.G.key==='D16'?38:p.maxSize)/26;
     jobs.sort((a,b)=>a.span-b.span||a.color-b.color||a.l-b.l);
     const compact=p.reference||s.G.key==='Q32'||s.G.key==='D16';
     const placed=[],tracks=new Map();
@@ -8912,7 +8916,7 @@ const Draw=(()=>{
         if(p.reference||s.G.key==='D16')return rx[k]*(loop ? .84:Math.max(.08,.67-shared*.29));
         return loop?rx[k]*.78:shared?0:rx[k]*.4;
       };
-      const arch={...best,span,dir,start:anchor(i),end:anchor(j)};
+      const arch={...best,sloped:s.G.key==='D16',span,dir,start:anchor(i),end:anchor(j)};
       if(p.reference||s.G.key==='D16'){
         // Penalize prolonged contact, not just intersections. Sample the
         // actual cubic at regular horizontal intervals in each rank.
@@ -8951,6 +8955,15 @@ const Draw=(()=>{
     const {pts,ry}=p,[x,y]=pts[i],[u,v]=pts[j];
     const {height,side,dir}=arch;
     const base=y+side*(ry[i]+2),apex=y+side*(Math.max(ry[i],ry[j])+2+height*4/3);
+    if(arch.sloped){
+      // Measure both handles from the actual ends, not the subgroup
+      // centers. Otherwise a wide label can turn the arrow back on itself.
+      const a=x+dir*arch.start,b=u-dir*arch.end;
+      const reach=(b-a)*Math.min(.42,.24+arch.tangent*.1);
+      const lift=arch.span===1?Math.min(height,Math.abs(b-a)*.18):height;
+      const top=base+side*lift*4/3;
+      return [[a,base],[a+reach,top],[b-reach,top],[b,base]];
+    }
     const delta=arch.tangent!=null?Math.sign(u-x)*Math.min(Math.abs(u-x)*.16,height*arch.tangent):(u-x)*.22;
     return [[x+dir*arch.start,base],[x+delta,apex],[u-delta,apex],[u-dir*arch.end,v+side*(ry[j]+2)]];
   }
