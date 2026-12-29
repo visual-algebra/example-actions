@@ -563,49 +563,6 @@ function play(s,perm,tag,g,explicit=false){
     ()=>AnimationExport.snapshot(s.el.querySelectorAll('.graph .canvas > svg')),duration+60);
   s.el.querySelector('.readout').innerHTML=tag+' '+cycleText(s,perm);
 }
-let tikzFormat='generic';
-function viewTikZ(svg,name){
-  const box=document.createElement('dialog');
-  box.id='tikz-view';
-  box.setAttribute('aria-labelledby','tikz-title');
-  box.innerHTML='<div class="dialog-head row"><h2 id="tikz-title">TikZ code</h2><button class="push choose" aria-label="Close">×</button></div>'+
-    '<div class="inside"><label>Format <select aria-label="TikZ format"><option value="generic">Generic TikZ</option><option value="va">visualalgebra.sty</option></select></label><p class="requirements"></p>'+
-    '<textarea aria-label="TikZ code" readonly wrap="off" spellcheck="false"></textarea>'+
-    '<div class="row"><button class="primary">Copy TikZ</button><button class="outlink">Download standalone .tex</button><span role="status"></span></div></div>';
-  const area=box.querySelector('textarea'),status=box.querySelector('[role=status]');
-  const format=box.querySelector('select');
-  format.value=tikzFormat;
-  let file;
-  function updateCode(){
-    tikzFormat=format.value;
-    const va=tikzFormat==='va';
-    file=DiagramTeX.source(svg,va);
-    box.querySelector('.requirements').innerHTML=va?
-      '<a href="'+styURL+'" download="visualalgebra.sty">Download visualalgebra.sty</a>, place it beside your document and load it with \\usepackage{visualalgebra}.':
-      'Add \\usepackage{tikz,amssymb} to your document preamble.';
-    status.textContent='';
-    area.value=file.slice(file.indexOf('\\begin{tikzpicture}'),file.lastIndexOf('\\end{document}')).trim();
-    area.select();
-    area.scrollTop=area.scrollLeft=0;
-  }
-  format.onchange=updateCode;
-  box.querySelector('.choose').onclick=()=>box.close();
-  box.onclick=e=>{if(e.target===box)box.close()};
-  box.onclose=()=>box.remove();
-  box.querySelector('.outlink').onclick=()=>DiagramTeX.save(file,name+(format.value==='va'?'-visualalgebra':''));
-  box.querySelector('.primary').onclick=async()=>{
-    area.focus();area.select();
-    try{
-      await navigator.clipboard.writeText(area.value);
-      status.textContent='Copied!';
-    }catch{
-      status.textContent=document.execCommand('copy')?'Copied!':'Code selected. Use your device’s Copy command.';
-    }
-  };
-  document.body.append(box);
-  box.showModal();
-  updateCode();
-}
 function modal(title,body,cls=''){
   cancelMotion();dialog.className=cls;
   dialog.dataset.section=({catalogue:'groups','example-menu':title==='Examples'?'examples':'compare'})[cls]||'';
