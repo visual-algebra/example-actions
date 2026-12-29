@@ -71,7 +71,7 @@ function create(key,kind='subgroups',id){
   const fold=(/^D\d+$/.test(key)||d.dicyclic)&&moving.length===1&&moving[0].conjugates.length>=5;
   const s={G,d,kind,H,gens:key==='D3xC4'?[6,3,5]:(G.graphGens||G.gens).slice(),hidden:[],notation:G.defaultNotation,loops:true,inclusions:true,
     types:['A4xC3','S5','A5xC2','2I','A5','GL23','C7rtC6'].includes(key),normal:false,pickerClasses:true,ordering:key==='D5'?'red':fold?'blue':'auto',
-    stabs:false,members:false,layout:initialLayout(kind),classLines:true,permutation:null,boxes:false,orders:false,
+    stabs:false,members:false,layout:initialLayout(kind),classLines:true,solo:false,permutation:null,boxes:false,orders:false,
     pin:null,focus:-1,latticeZoom:key!=='Q64'&&G.subgroups.length>=(G.reference?36:90),lattice:false,cycle:false,proof:false};
   s.word=x=>d.word(x,s.notation);s.name=h=>d.name(h,s);s.point=i=>Draw.label(s,i);
   return s;
@@ -89,7 +89,7 @@ document.addEventListener('click',event=>{
 });
 // A shareable hash works for both the web and the standalone file.
 let detached='';
-const viewFlags=['loops','classLines','stabs','normal','types','inclusions','members','pickerClasses'];
+const viewFlags=['solo','loops','classLines','stabs','normal','types','inclusions','members','pickerClasses'];
 const actionRoute=s=>s.G.key+'/'+s.kind+(s.kind==='cosets'?'/'+s.H.id:'');
 function viewHash(s,view){
   const opts=new URLSearchParams({pop:view});
@@ -250,16 +250,18 @@ function showingCover(s){
   return s.a.cos&&(s.layout==='cover'||s.layout==='octagon');
 }
 function graphKeys(s){
-  if(s.layout==='classes'&&s.permutation!=null){
-    const g=s.permutation;
-    return '<span class="permutation-key" style="color:'+Draw.classColor(s,g)+'">'+m('φ('+s.word(g)+')')+'</span>'+
-      btn('generators','Show generators','choose','title="Restore the generator arrows (Escape)"');
-  }
-  return join(s.gens,(g,i)=>btn('hide:'+g,Draw.keyEdge(i,s.G.order(g)!==2,s.d.native?.palette(s.gens)[g])+m(s.word(g)),'key',on(!s.hidden.includes(g))+' title="Toggle these edges"'))+
+  const g=s.layout==='classes'?s.permutation:null;
+  const keys=join(s.gens,(v,i)=>btn('hide:'+v,Draw.keyEdge(i,s.G.order(v)!==2,s.d.native?.palette(s.gens)[v])+m(s.word(v)),'key',on(!s.hidden.includes(v))+' title="Toggle these edges"'))+
     btn('gens','Edit','edit','title="Choose generators"');
+  if(g==null)return keys;
+  return (s.solo?'':keys)+'<span class="permutation-key" style="color:'+Draw.classColor(s,g)+'">'+m('φ('+s.word(g)+')')+'</span>'+
+    btn('solo','Solo','choose',on(s.solo)+' title="Show only this permutation"')+
+    btn('generators','Reset','edit','title="Clear the permutation (Escape)"');
 }
 function showPermutation(s,g){
   s.permutation=g;
+  if(g==null)s.solo=false;
+  else if(s.hidden.includes(g))s.hidden=s.hidden.filter(v=>v!==g);
   const graph=s.el.querySelector('.graph');
   graph.querySelector('.keys').innerHTML=graphKeys(s);
   if(detached)history.replaceState(history.state,'',viewHash(s,detached));
@@ -267,15 +269,11 @@ function showPermutation(s,g){
   graph.querySelector('.class-arrows').outerHTML=Draw.edges(s,s.a,s.plan);
   for(const b of s.el.querySelectorAll('.switchboard .g'))b.setAttribute('aria-pressed',+b.dataset.g===g);
   AnimationExport.clear(graph.querySelector('.playback'));
-  if(g==null){
-    const button=graph.querySelector('[data-do="animate"]');
-    delete button.replay;
-    button.innerHTML='▶ Animate '+m(s.word(+button.dataset.initial));
-  }
+  if(g==null)graph.querySelector('.playback').replaceChildren();
 }
 function tracePermutation(s,duration){
   // Draw each arrow from its source, leaving the finished permutation in place.
-  const paths=s.el.querySelectorAll('.class-arrows path[stroke]');
+  const paths=s.el.querySelectorAll('.class-arrows [data-edge="'+s.permutation+'"] path[stroke]');
   if(!duration||!paths.length)return false;
   for(const path of paths){
     const len=path.getTotalLength();
@@ -307,11 +305,8 @@ function panel(s,k){
   const cover=showingCover(s)?Actions.connection(a,'collapse'):null;
   const view=cover?{...s,a:cover.source,preimage:cover.map}:s;
   const p=s.plan=Draw.plan(view);
-  const visible=s.gens.filter(g=>!s.hidden.includes(g));
-  const candidates=visible.length?visible:s.gens;
-  const initial=s.permutation??s.pin?.g??candidates.find(g=>p.ids.some(i=>view.a.perms[g][i]!==i))??candidates[0];
-  const playback='<div class="row playback">'+btn('animate','▶ Animate '+m(s.word(initial)),'choose','data-initial="'+initial+'" title="Play this permutation here. Choose another element on the switchboard."')+'</div>';
-  const title='<div class="row heading"><h2>'+(detached?m(G.type)+' · ':'')+caption+'</h2>'+m(formula(s))+(cos?'':playback)+'<span class="push">'+texButton('graph')+viewLink(s,'graph')+'</span>'+btn('expand',expand,'icon-btn','aria-label="Enlarge action graph"')+'</div>';
+  const playback='<div class="row playback"></div>';
+  const title='<div class="row heading"><h2>'+(detached?m(G.type)+' · ':'')+caption+'</h2>'+m(formula(s))+playback+'<span class="push">'+texButton('graph')+viewLink(s,'graph')+'</span>'+btn('expand',expand,'icon-btn','aria-label="Enlarge action graph"')+'</div>';
   const tools='<div class="row options"><div class="keys">'+graphKeys(s)+'</div><div>'+layout+ordering+orbit+btn('display',settings+' Display','choose')+'</div></div>';
   const captionLine='<div class="caption" aria-live="polite"></div>';
   const graph='<section class="sheet graph">'+title+tools+
@@ -320,7 +315,7 @@ function panel(s,k){
     (cos?'':captionLine)+
     (cos&&!cover?'<div class="quick-sym"><span>Aut<sub>'+m('G')+'</sub> ≅ '+m(a.aut.type)+'</span>'+
        choose('symmetry','Play a symmetry',opt('','Play a symmetry…','')+join(a.aut.blue,(v,i)=>opt(i,'H ↦ '+s.d.plain(s.point(v))+' · order '+Actions.cycles(a.aut.symmetries[i])[0].length,-1)))+'</div>':'')+
-    (cos&&s.members?'<div class="member-list">'+join(a.points,i=>'<button data-p="'+i+'">'+m(s.point(i)+' = '+s.d.set(a.cos.sets[i],s))+'</button>')+'</div>':'')+connections(s,playback)+'</section>';
+    (cos&&s.members?'<div class="member-list">'+join(a.points,i=>'<button data-p="'+i+'">'+m(s.point(i)+' = '+s.d.set(a.cos.sets[i],s))+'</button>')+'</div>':'')+connections(s)+'</section>';
   const board='<section class="sheet switchboard"><div class="row"><h2>Group switchboard</h2>'+btn('cycle','Cycles','choose push',on(s.cycle))+'</div>'+
     switchboard(s)+'<div class="readout">Hover to see fixed points. Click to play a permutation.</div></section>';
   const picker=cos||s.lattice?lattice(s):'';
@@ -339,20 +334,21 @@ function lattice(s){
    canvas(s,Draw.lattice(s,true),true)+
    (k?'<div class="interval-key">'+picker+btn('pickerClasses','Conjugacy classes','choose',on(s.pickerClasses)+' title="Outline conjugate subgroups. They give isomorphic coset actions."')+'<span class="dot teal"></span>'+m('H')+(k.N===H?' = '+m('N_G(H)'):'<span class="dot blue"></span>'+m('H < K ≤ N_G(H)'))+'<span class="push">'+m('N_G(H) = '+s.name(k.N))+'</span></div>':'')+'</section>';
 }
-function connections(s,playback){
+function connections(s){
   const {a,kind}=s;
+  const compose=btn('compose','▶ Compose two moves','choose','aria-haspopup="dialog" title="Compare two switchboard moves with their product"');
   if(a.cos){
     const launch=(cmd,label)=>btn(cmd,'▶ '+label,'choose','aria-haspopup="dialog"');
     return '<section class="coset-movies" aria-label="Coset animations"><h3>Animations</h3>'+
-      '<div class="movie-buttons">'+launch('map:collapse','Collapse Cayley graph')+playback+
+      '<div class="movie-buttons">'+launch('map:collapse','Collapse Cayley graph')+compose+
       launch('map:conjugates','Cosets → conjugates')+
       (s.H.conjugates.length>1?launch('conjugate','Change representative'):'')+'</div>'+
-      '<p>Each player has its own Export button. Animate plays here and offers Export after playback.</p></section>';
+      '<p>Each player has its own Export button.</p></section>';
   }
   const buttons=kind==='multiply'?btn('kind:cosets','Choose a subgroup to collapse','primary'):
     btn('map:orbit','View orbit as cosets','choose')+(kind==='elements'?btn('map:generated',m('x ↦ ⟨x⟩'),'choose'):'')+
     btn('boxes',s.boxes?'Hide shoeboxes':'Show shoeboxes','choose',on(s.boxes));
-  return '<div class="row connections">'+buttons+'</div>';
+  return '<div class="row connections">'+compose+buttons+'</div>';
 }
 function symmetries(s){
   const {a,G,H,d}=s,{type,blue,symmetries,N,interval}=a.aut;
@@ -479,8 +475,8 @@ function highlight(s,mark){
     if(p!=null&&s.permutation!=null&&g==null){
       const j=a.perms[s.permutation][p];
       // Transpositions share one undirected path for both directions.
-      root.querySelector('.class-arrows [data-from="'+p+'"]')?.classList.add('trace');
-      if(a.perms[s.permutation][j]===p)root.querySelector('.class-arrows [data-to="'+p+'"]')?.classList.add('trace');
+      root.querySelector('.class-arrows [data-edge="'+s.permutation+'"][data-from="'+p+'"]')?.classList.add('trace');
+      if(a.perms[s.permutation][j]===p)root.querySelector('.class-arrows [data-edge="'+s.permutation+'"][data-to="'+p+'"]')?.classList.add('trace');
       root.querySelector('.class-word[data-p="'+j+'"]')?.classList.add('trace');
     }
     if(G.key==='S4xC2'){
@@ -517,9 +513,6 @@ function highlight(s,mark){
     p!=null?'stab('+m(s.point(p))+') = '+m(s.d.set(stab.members,s)):s.cycle?'Select a button to see its cycles.':'Hover to see fixed points. Click to play a permutation.';
 }
 function play(s,perm,tag,g,explicit=false){
-  const button=s.el.querySelector('[data-do="animate"]');
-  button.replay=()=>play(s,perm,tag,g,true);
-  button.innerHTML='▶ Animate '+(g==null?'σ':m(s.word(g)));
   // A second press interrupts the previous permutation.
   s.el.querySelectorAll('.graph .travel-copy').forEach(el=>el.remove());
   const nodes=s.el.querySelectorAll('.graph .node');
@@ -556,6 +549,9 @@ function play(s,perm,tag,g,explicit=false){
     trip.onfinish=()=>copy.remove();
   });
   const playback=s.el.querySelector('.graph .playback');
+  AnimationExport.clear(playback);
+  playback.innerHTML=btn('replay','↻ Replay '+(g==null?'σ':m(s.word(g))),'choose');
+  playback.firstElementChild.replay=()=>play(s,perm,tag,g,true);
   playback.dataset.exportLabel=g==null?'Export σ':'Export '+s.d.plain(s.word(g));
   if(!animated)AnimationExport.clear(playback);
   else AnimationExport.watch(playback,
@@ -727,6 +723,104 @@ function autos(s){
   });
   modal('Symmetries of the '+m('G')+'-set','<p>A symmetry is a permutation that commutes with every group button. Each orbit with stabilizer '+m('H')+' has automorphism group '+m('N_G(H)/H')+'.</p>'+factors.join('')+'<h3>Total symmetries · '+total.toLocaleString()+'</h3>');
 }
+// Compare the same orbit under two successive permutations and their product.
+function composition(s){
+  const {G,a,d}=s,right=G.side==='right';
+  const point=i=>s.kind==='subgroups'?s.name(G.subgroups[i]):s.point(i);
+  const first=s.pin?.g??s.permutation??s.gens[0];
+  const second=s.gens.find(g=>g!==first)??first;
+  const moves=(label,value)=>'<label>'+label+' <select aria-label="'+label+'">'+
+    join(G.elements,g=>opt(g,d.plain(s.word(g)),value))+'</select></label>';
+  const candidates=s.focus>=0?a.orbits[s.focus]:a.points;
+  const score=i=>{
+    const j=a.perms[first][i],k=a.perms[second][j];
+    return new Set([i,j,k]).size*2+(k!==i);
+  };
+  const chosen=s.pin?.p!=null&&candidates.includes(s.pin.p)?s.pin.p:
+    candidates.reduce((best,i)=>score(i)>score(best)?i:best);
+  modal('Compose two moves','<div class="row compose-picks">'+moves('First',first)+
+    '<button type="button" class="choose swap" title="Swap the moves" aria-label="Swap the moves">⇄</button>'+
+    moves('Then',second)+'<label>Follow <select aria-label="Follow">'+
+    join(a.points,i=>opt(i,d.plain(point(i)),chosen))+'</select></label></div>'+
+    '<div class="composition-rule"></div><div class="movie"></div>'+
+    '<div class="row controls">'+btn('play','Play','primary')+
+    '<input aria-label="Animation position" type="range" min="0" max="1000" value="0"></div>','wide');
+  const [one,two,follow]=dialog.querySelectorAll('select');
+  const movie=dialog.querySelector('.movie'),controls=dialog.querySelector('.controls');
+  const range=controls.querySelector('input'),playButton=controls.querySelector('button');
+  let frame,last,draw;
+  function stop(){
+    cancelAnimationFrame(frame);frame=null;last=null;
+    playButton.textContent=+range.value===1000?'Replay':+range.value?'Resume':'Play';
+  }
+  function tick(now){
+    range.value=+range.value+Math.round((now-(last??now))/6);
+    last=now;draw();
+    if(+range.value===1000)stop();else frame=requestAnimationFrame(tick);
+  }
+  function start(){
+    if(+range.value===1000)range.value=0;
+    playButton.textContent='Pause';frame=requestAnimationFrame(tick);
+  }
+  function setup(){
+    range.value=0;stop();
+    const g=+one.value,h=+two.value,x=+follow.value,product=G.step(g,h);
+    const P=a.perms[g],Q=a.perms[h],R=a.perms[product];
+    const orbit=a.orbits.find(o=>o.includes(x)),n=orbit.length;
+    const words=[s.word(g),s.word(h)],order=right?words:[...words].reverse();
+    const equation=order.join(' · ')+' = '+s.word(product);
+    const rule=right?'(x · g) · h = x · (gh)':'h · (g · x) = (hg) · x';
+    dialog.querySelector('.composition-rule').innerHTML=(right?'Right action':'Left action')+' &nbsp; '+m(rule)+
+      ' &nbsp; · &nbsp; '+m(equation)+'<br>Follow the gold label. The gray labels mark the original positions.';
+    const cols=Math.min(n,Math.ceil(Math.sqrt(3*n))),rows=Math.ceil(n/cols);
+    const cell=Math.max(98,Math.min(210,Math.max(...orbit.map(i=>point(i).length))*12+30));
+    const width=Math.max(640,cols*cell+32),height=rows*92+75;
+    const loc=new Map(orbit.map((i,j)=>[i,[(width-cols*cell)/2+cell*(j%cols+.5),84+92*Math.floor(j/cols)]]));
+    const math=(v,w=cell-18)=>d.label(0,0,v,Draw.font(v,w,24));
+    const group=(pos,body)=>'<g transform="translate('+pos+')">'+body+'</g>';
+    const slots=join(orbit,i=>group(loc.get(i),'<rect x="'+(6-cell/2)+'" y="-25" width="'+(cell-12)+'" height="50" rx="10" fill="#f1f5f5"/>'+
+      '<g class="slot-label" transform="translate(0 43) scale(.82)">'+math(point(i))+'</g>'));
+    const tiles=join([...orbit.filter(i=>i!==x),x],i=>'<g data-tile="'+i+'"><rect x="'+(7-cell/2)+'" y="-24" width="'+(cell-14)+'" height="48" rx="10" fill="'+
+      (i===x?'#ffdf91" stroke="#bd7c19':'#e0f3ef" stroke="#7cbbb0')+'"/>'+math(point(i))+'</g>');
+    const sequence=group([-width*.135,0],math(words[0],width*.15))+
+      '<text text-anchor="middle" y="6" font-size="18">then</text>'+
+      group([width*.135,0],math(words[1],width*.15));
+    const lane=(y,title,labels)=>group([0,y],'<text class="lane-title" x="22" y="31" font-size="19" font-weight="600" fill="#09655d">'+title+'</text>'+
+      group([width/2,25],labels)+slots+tiles);
+    movie.innerHTML='<svg class="figure composition" viewBox="0 0 '+width+' '+(height*2+62)+'">'+
+      lane(0,'Two moves',sequence)+lane(height,'One move',math(equation,width-310))+
+      '<text class="phase" x="'+width/2+'" y="'+(height*2+35)+'" text-anchor="middle" font-size="21" fill="#07554d"></text></svg>';
+    const moving=[...movie.querySelectorAll('[data-tile]')],phase=movie.querySelector('.phase');
+    const allMatch=a.points.every(i=>Q[P[i]]===R[i]);
+    draw=()=>{
+      const t=+range.value;
+      const leg=t<330?0:t<650?1:2;
+      const v=Math.max(0,Math.min(1,(t-[30,350,670][leg])/240)),u=v*v*(3-2*v);
+      for(const [j,node] of moving.entries()){
+        const i=+node.dataset.tile;
+        const route=j<n?[i,P[i],Q[P[i]],Q[P[i]]]:[i,i,i,R[i]];
+        const [l,b]=loc.get(route[leg]),[r,c]=loc.get(route[leg+1]);
+        const bend=Math.min(0.23,36/(Math.hypot(r-l,c-b)||1))*4*u*(1-u);
+        node.setAttribute('transform','translate('+(l+(r-l)*u-(c-b)*bend)+' '+(b+(c-b)*u+(r-l)*bend)+')');
+      }
+      phase.textContent=t>=910&&allMatch?'Same permutation on '+plural(a.points.length,'point'):
+        ['First move','Second move','Now apply the product'][leg];
+    };
+    draw();
+  }
+  for(const select of [one,two,follow])select.onchange=setup;
+  dialog.querySelector('.swap').onclick=()=>{const g=one.value;one.value=two.value;two.value=g;setup()};
+  playButton.onclick=()=>frame?stop():start();
+  range.oninput=()=>{stop();draw()};
+  controls.dataset.exportLabel='Export composition';
+  AnimationExport.bind(controls,()=>{
+    const original=range.value,playing=!!frame;stop();
+    return {name:'Compose two moves',duration:6000,
+      frame(t){range.value=t*1000;draw();return AnimationExport.snapshot(movie.children)},
+      restore(){range.value=original;draw();stop();if(playing&&dialog.open)start()}};
+  });
+  cancelMotion=stop;setup();
+}
 function mapView(s,mode,i){
   const {source,target,map,image}=Actions.connection(s.a,mode,i);
   const sub=target.kind==='subgroups',r=side==='right';
@@ -797,7 +891,7 @@ function mapView(s,mode,i){
   if(mode!=='collapse'&&mode!=='conjugates'&&mode!=='representative'&&!matchMedia('(prefers-reduced-motion: reduce)').matches)start();
 }
 function setKind(s,kind,h){
-  Object.assign(s,{kind,H:h||s.H,focus:-1,layout:initialLayout(kind),permutation:null,pin:null,boxes:false,proof:false,members:false});
+  Object.assign(s,{kind,H:h||s.H,focus:-1,layout:initialLayout(kind),permutation:null,solo:false,pin:null,boxes:false,proof:false,members:false});
 }
 function matching(s){
   return panels.filter(o=>o===s||(linked&&s.G.key===o.G.key));
@@ -833,17 +927,17 @@ document.addEventListener('click',e=>{
     case 'useSide':
       if(!panels.length){side=arg;dialog.close();history.replaceState(null,'','#home'+sideSuffix());return home()}
       break;
-    case 'help':return modal('Explore an action','<p><strong>Conjugacy class boxes</strong> keep each class together. Press a group button to trace its permutation. Hover over a word to follow its image. Choose Show generators or press Escape to reset. Select By orbit for circular diagrams.</p><p>Select an action or open a starter example. Choose Groups to change the group. Compare opens examples from Home or copies your current action into a second panel. Hover over a button to see its fixator. Press it to play the permutation. Animate plays it again. Export lets you preview the recording before choosing a format. Hover over a point to see its stabilizer, click to pin it, and press Escape to clear.</p><p>Colored arrows are generator steps. A plain colored edge exchanges its endpoints. Click a generator in the legend to hide its edges. Gray lines in a lattice indicate subgroup inclusions.</p><p>In the fixed point table, a check means that the row button fixes the column point. The order table gives the length of its cycle through that point. The margins count checks or ones. A full row belongs to the kernel, and a full column is a global fixed point.</p><p>In Cosets, select any subgroup. Blue vertices are possible images of the base coset under symmetries. Try the playable symmetries below the graph.</p><p>Right actions apply buttons from left to right. Switch sides in the header to use left actions.</p>');
+    case 'help':return modal('Explore an action','<p><strong>Conjugacy class boxes</strong> keep each class together. Press a group button to trace its permutation. Hover over a word to follow its image. Choose Solo to isolate the selected permutation. Press Escape to reset. Select By orbit for circular diagrams.</p><p>Select an action or open a starter example. Choose Groups to change the group. Compare opens examples from Home or copies your current action into a second panel. Hover over a button to see its fixator. Press it to play the permutation. Replay repeats it. Compose two moves compares two moves with a single product. Export lets you preview the recording before choosing a format. Hover over a point to see its stabilizer, click to pin it, and press Escape to clear.</p><p>Colored arrows are generator steps. A plain colored edge exchanges its endpoints. Click a generator in the legend to hide its edges. Gray lines in a lattice indicate subgroup inclusions.</p><p>In the fixed point table, a check means that the row button fixes the column point. The order table gives the length of its cycle through that point. The margins count checks or ones. A full row belongs to the kernel, and a full column is a global fixed point.</p><p>In Cosets, select any subgroup. Blue vertices are possible images of the base coset under symmetries. Try the playable symmetries below the graph.</p><p>Right actions apply buttons from left to right. Switch sides in the header to use left actions.</p>');
   }
   if(!panels.length)return;
   const s=eventState(e),{G,a}=s;
   active=panels.indexOf(s);
   if(t.h)return chooseH(s,G.byId[t.h]);
-  if(cmd==='animate'){
-    if(el.replay)return el.replay();
-    const g=+t.initial;
-    s.pin={g};highlight(s,s.pin);
-    return play(s,a.perms[g],m(s.word(g))+' →',g,true);
+  if(cmd==='replay')return el.replay();
+  if(cmd==='compose')return composition(s);
+  if(cmd==='solo'){
+    s.solo=!s.solo;
+    return play(s,a.perms[s.permutation],m(s.word(s.permutation))+' →',s.permutation,true);
   }
   if(t.g!=null){
     const g=+t.g;
@@ -871,7 +965,9 @@ document.addEventListener('click',e=>{
 
     case 'useSide':dialog.close();if(side===arg)return;side=arg;panels=panels.map(o=>Object.assign(create(o.G.key,o.kind,o.H.id),{gens:o.gens,loops:o.loops,types:o.types,orders:o.orders,boxes:o.boxes,ordering:o.ordering,layout:o.layout,classLines:o.classLines,pickerClasses:o.pickerClasses}));break;
 
-    case 'hide':s.hidden=s.hidden.includes(n)?s.hidden.filter(g=>g!==n):[...s.hidden,n];break;
+    case 'hide':
+      if(s.permutation===n){s.permutation=null;s.pin=null;s.solo=false}
+      s.hidden=s.hidden.includes(n)?s.hidden.filter(g=>g!==n):[...s.hidden,n];break;
     case 'fit':{
       const box=el.parentElement.nextElementSibling;
       if(el.previousElementSibling&&G.reference&&!detached){
@@ -962,7 +1058,7 @@ document.addEventListener('change',e=>{
     e.target.value='';return;
   }
   s[key]=key==='focus'?+e.target.value:e.target.type==='checkbox'?e.target.checked:e.target.value;
-  if(key==='layout'){s.focus=-1;s.permutation=null}
+  if(key==='layout'){s.focus=-1;s.permutation=null;s.solo=false}
   s.pin=null;render();
 });
 dialog.addEventListener('input',e=>{

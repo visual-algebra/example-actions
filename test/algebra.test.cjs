@@ -284,7 +284,11 @@ test('class grids tile each group, and switchboard arrows give its actual permut
     assert(!p.front.includes('<circle'));
     for(const g of G.elements){
       s.permutation=g;
+      const together=Draw.edges(s,a,p);
+      for(const v of [...s.gens,g])assert(together.includes('data-edge="'+v+'"'),key+' missing '+v);
+      s.solo=true;
       const arrows=Draw.edges(s,a,p),image=[];
+      s.solo=false;
       assert(!/NaN|undefined|Infinity/.test(arrows),key);
       for(const [,generator,i,j] of arrows.matchAll(/data-edge="(\d+)" data-from="(\d+)" data-to="(\d+)"/g)){
         assert.equal(+generator,g);

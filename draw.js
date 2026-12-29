@@ -403,7 +403,8 @@ const Draw=(()=>{
   }
   function classEdges(s,a,p){
     const {pts,rx,ry}=p,lines=[];
-    const gens=s.permutation==null?s.gens.filter(g=>!s.hidden.includes(g)):[s.permutation];
+    const gens=s.solo&&s.permutation!=null?[]:s.gens.filter(g=>!s.hidden.includes(g));
+    if(s.permutation!=null&&!gens.includes(s.permutation))gens.push(s.permutation);
     for(const i of p.ids)for(const g of gens){
       const j=a.perms[g][i],two=i!==j&&a.perms[g][j]===i;
       if((two&&i>j)||(i===j&&!s.loops))continue;
