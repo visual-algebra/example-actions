@@ -6,7 +6,7 @@ Open [index.html](index.html) directly in a browser, or use the [single-file edi
 
 ## Saving a diagram
 
-**Zoom to subgroup…** centers and highlights a subgroup without changing the action. **View TikZ** opens the complete diagram’s code, including areas outside the zoomed view. Choose **Generic TikZ** (the default) for documents using `tikz` and `amssymb`, or **visualalgebra.sty** for the package’s notation, edge styles and colors. The latter requires your own copy of `visualalgebra.sty` (tested with v0.2) and `\usepackage{visualalgebra}`. The app remembers the format until you reload the page. **Copy TikZ** and **Download standalone .tex** both use the selected format.
+**Zoom to subgroup…** centers and highlights a subgroup without changing the action. **View TikZ** opens the complete diagram’s code, including areas outside the zoomed view. Choose **Generic TikZ** (the default) for documents using `tikz` and `amssymb`, or **visualalgebra.sty** for the package’s notation, edge styles and colors. Choose **Download visualalgebra.sty** in that format to save v0.2 beside your document, then add `\usepackage{visualalgebra}` to the preamble. The app remembers the format until you reload the page. **Copy TikZ** and **Download standalone .tex** both use the selected format.
 
 ## Saving an animation
 

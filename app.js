@@ -580,8 +580,8 @@ function viewTikZ(svg,name){
     tikzFormat=format.value;
     const va=tikzFormat==='va';
     file=DiagramTeX.source(svg,va);
-    box.querySelector('.requirements').textContent=va?
-      'Place visualalgebra.sty beside your document and load it with \\usepackage{visualalgebra}.':
+    box.querySelector('.requirements').innerHTML=va?
+      '<a href="'+styURL+'" download="visualalgebra.sty">Download visualalgebra.sty</a>, place it beside your document and load it with \\usepackage{visualalgebra}.':
       'Add \\usepackage{tikz,amssymb} to your document preamble.';
     status.textContent='';
     area.value=file.slice(file.indexOf('\\begin{tikzpicture}'),file.lastIndexOf('\\end{document}')).trim();
