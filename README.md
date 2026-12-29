@@ -16,7 +16,7 @@ Click an element on the switchboard to play its permutation. **Replay** repeats 
 
 ## Getting started
 
-- **Groups** opens the catalogue. **Actions** switches actions for the current group or opens a featured action from Home. **Left-to-right** or **Right-to-left** explains how to read products and lets you switch conventions. **Examples** opens classroom examples and comparisons.
+- **Groups** opens the catalogue. Use the four tabs beside a group to change its action. **Left-to-right** or **Right-to-left** explains how to read products and lets you switch conventions. **Examples** has four expandable sections with the same 60 examples as the home cards, plus a link to comparisons.
 - **Conjugation** opens with one box per conjugacy class. Press a switchboard button to trace its permutation. A loop marks a fixed element, a plain line swaps two elements, and arrows follow longer cycles. Hover over an element to see its image. Generator arrows remain visible. **Solo** isolates the selected permutation. **Reset** or Escape clears the selection.
 - In **Display**, turn off **Conjugacy class borders** to keep the same arrangement without the lines. Use **By orbit** in the layout menu to see the circular diagrams.
 - Hover over a group button to see the points it fixes. Press the button to play the permutation. **Cycles** includes singleton cycles.
@@ -66,7 +66,7 @@ In either conjugation action, choose **View orbit as cosets**. The base subgroup
 
 ### Compare the symmetries
 
-Open **G-set automorphisms: C₄ vs. V₄ symmetry** in Examples. Each action has twelve cosets. The lattice highlights the interval from H to its normalizer, which is isomorphic to the subgroup lattice of N_G(H)/H. A coset is blue exactly when it lies in the normalizer. These are precisely the possible images of H under a G-set automorphism.
+Open **Compare examples side by side** in Examples and select **D₃ × C₄ and S₄**. Each action has twelve cosets. The lattice highlights the interval from H to its normalizer, which is isomorphic to the subgroup lattice of N_G(H)/H. A coset is blue exactly when it lies in the normalizer. These are precisely the possible images of H under a G-set automorphism.
 
 Choose **Play a symmetry**. The action of D₃ × C₄ has a symmetry of order four. For S₄ every nonidentity symmetry has order two. For right actions and n in the normalizer, the symmetry Hx ↦ Hnx commutes with every group button. All arrows are computed from the group product.
 

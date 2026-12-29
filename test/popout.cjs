@@ -11,8 +11,8 @@ const path=require('node:path');
     p.context().on('weberror',e=>errors.push(e.error().message));
     await p.goto(url);
     for(const more of await p.locator('.starters summary').all())await more.click();
-    await p.waitForFunction(()=>document.querySelectorAll(".starter .preview").length===20);
-    assert.equal(await p.locator('.starter .preview').count(),20);
+    await p.waitForFunction(()=>document.querySelectorAll(".starter .preview").length===60);
+    assert.equal(await p.locator('.starter .preview').count(),60);
     assert.equal(await p.locator('.starter svg text').count(),0);
     for(const route of ['D16/subgroups','Q32/elements/left','D6/cosets/f','D3/multiply','Q64/subgroups']){
       await p.goto(url+'#'+route);
@@ -41,6 +41,6 @@ const path=require('node:path');
       }
     }
     assert.deepEqual(errors,[]);
-    console.log('20 thumbnails and six independent diagram tabs passed');
+    console.log('60 thumbnails and six independent diagram tabs passed');
   }finally{await b.close()}
 })();

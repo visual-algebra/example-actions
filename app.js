@@ -26,19 +26,19 @@ const names={multiply:'Multiplication',elements:'Conjugation',subgroups:'Subgrou
 const m=diagramsFor(Algebra).math;
 const examples=[
  ['A4/subgroups','Subgroups of A_4','Which subgroups are fixed by every conjugation?'],
- ['D6/elements','Elements of D_6','Count the six conjugacy classes with blue boxes'],
+ ['D6/elements','Elements of D_6','How do the six reflections split into two conjugacy classes?'],
  ['D3/subgroups','Subgroups of D_3','Find the three normal subgroups'],
  ['D6/cosets/f','D_6 on six cosets','Collapse the Cayley graph onto a hexagon'],
- ['A4/cosets/h6','Six cosets, three conjugates','Follow the two-to-one map'],
- ['D3xC4/cosets/h18+S4/cosets/h20','G-set automorphisms: C_4 vs. V_4 symmetry','Compare two actions on twelve cosets'],
+ ['A4/cosets/h6','A_4 · Six cosets, three conjugates','Follow the two-to-one map for a subgroup of order two'],
+ ['D3xC4/cosets/h18+S4/cosets/h20','D_3 × C_4 and S_4','Compare C_4 and V_4 symmetry on twelve cosets'],
  ['D4/subgroups+Q8/subgroups','D_4 and Q_8','Compare the two kernels'],
  ['S4xC2/cosets/h23','Full cube symmetry group · S_4 × C_2','Act on the six faces of a cube'],
- ['Q16/subgroups+C9rtC3/subgroups','Beyond the center','Find elements that normalize every subgroup'],
+ ['Q16/subgroups+C9rtC3/subgroups','Q_16 and C_9 ⋊ C_3','Find elements that normalize every subgroup'],
  ['D3/multiply+D3/cosets/f','From six vertices to three in D_3','Compare the Cayley graph with the action on cosets'],
  ['Q8/multiply','Multiplying in Q_8','Trace the two red 4-cycles, then try the blue ones'],
  ['D4/multiply','Rotations and reflections in D_4','Watch a reflection exchange the two rings'],
- ['D3/multiply','Multiplying in D_3','Find the button that fixes all six vertices'],
- ['Dic12/multiply','Four spokes in Dic_12','Switch the graph layout to Blue 4-cycles'],
+ ['D3/multiply','Multiplying in D_3','Which element fixes all six vertices?'],
+ ['Dic12/multiply','Four-cycles in Dic_12','Switch the graph layout to Blue 4-cycles'],
  ['Dic6/elements','Conjugacy classes of Dic_6','Find two singletons, two pairs and two triples'],
  ['Q8/elements','Conjugacy classes of Q_8','Which two elements commute with every quaternion?'],
  ['A4/elements','The 3-cycles of A_4','Can conjugation send a 3-cycle to its inverse?'],
@@ -51,12 +51,71 @@ const examples=[
  ['A5/cosets/h1','A_5 on five cosets','Find the five copies of A_4 in the lattice'],
  ['Dic6/elements+D6/elements','Dic_6 and D_6','Compare the conjugacy classes and the orders of the blue generators']
 ];
+// The first two entries in each list are the featured starters. Numbers keep
+// existing example IDs stable for comparisons, bookmarks and browser tests.
 const cards={
-  multiply:{ids:[10,11,12,13,20],question:'Where does multiplying by the same element four times take you in Q_8?'},
-  elements:{ids:[14,15,1,16,21],question:'How do the twelve elements of Dic_6 split into conjugacy classes?'},
-  subgroups:{ids:[0,17,2,18,22],question:'Which subgroups of A_4 stay put as the others move?'},
-  cosets:{ids:[3,4,7,19,23],question:'How does D_6 act on the six cosets of a reflection subgroup?'}
+  multiply:{question:'Where does multiplying by the same element four times take you in Q_8?',ids:[
+    10,11,12,
+    ['D5/multiply','Two pentagons in D_5','Follow the same rotation on both rings. Which way does it turn?'],
+    ['Dic6/multiply','Four steps in Dic_6','Compose the blue generator with itself. Which rotation does that match?'],
+    ['A4/multiply','Triangles in A_4','How many triangles does a 3-cycle trace on twelve points?'],
+    ['SD8/multiply','Two orders in SD_8','Compare the cycles of s and rs. Which takes four steps to return?'],
+    ['C7rtC3/multiply','Three heptagons in C_7 ⋊ C_3','How does b move the three cycles of a?'],
+    13,
+    ['S4/multiply','Two transpositions in S_4','Compose two transpositions. What changes if they share a letter?'],
+    ['Heis3/multiply','The Heisenberg group of order 27','Try several nonidentity elements. Can you find a cycle longer than three?'],
+    ['S4xC2/multiply','Three mirrors in S_4 × C_2','Compose two different mirrors of the cube. Is the product always an involution?'],
+    20,
+    ['Q64/multiply','Long cycles in Q_64','How many steps with r or with s reach the unique involution from 1?']
+  ]},
+  elements:{question:'How do the twelve elements of Dic_6 split into conjugacy classes?',ids:[
+    14,15,
+    ['D3/elements','The triangle in D_3','Which two rotations does a reflection swap?'],
+    ['D4/elements','Two kinds of mirrors in D_4','Can conjugation take a diagonal mirror to a side mirror?'],
+    ['D5/elements','Five mirrors in D_5','How many conjugations by r take one reflection through all five positions?'],
+    1,16,
+    ['Q16/elements','Inversion in Q_16','Press s. Which powers of r are their own inverses?'],
+    ['C7rtC3/elements','Powers of a in C_7 ⋊ C_3','Which three powers belong to the class of a? Is its inverse among them?'],
+    ['S4/elements','Cycle types in S_4','Find the two classes of size six. Do their elements have the same order?'],
+    ['Heis3/elements','The center of the Heisenberg group','Find the three singleton classes. How large are the other classes?'],
+    21,
+    ['Q64/elements','Two large classes in Q_64','Follow the two classes of size sixteen. What does conjugating by r do to each?'],
+    ['S5/elements','5-cycles in S_5','What happens to the two classes in A_5 when odd permutations join the group?']
+  ]},
+  subgroups:{question:'Which subgroups of A_4 stay put as the others move?',ids:[
+    0,17,2,18,
+    ['D4/subgroups','Mirror subgroups of D_4','Which four subgroups move? How do they split into pairs?'],
+    ['D6/subgroups','Three triples in D_6','Find three orbits of size three. Which one consists of Klein four-groups?'],
+    ['Q16/subgroups','Beyond the center of Q_16','Which noncentral elements fix every subgroup?'],
+    ['C7rtC3/subgroups','Seven Sylow subgroups in C_7 ⋊ C_3','Find all seven subgroups of order three. What stabilizes one of them?'],
+    ['S4/subgroups','Klein four-groups in S_4','One is normal. What happens to the other three under conjugation?'],
+    ['Heis3/subgroups','Subgroups of the Heisenberg group','Why is every subgroup of order nine a fixed point?'],
+    22,
+    ['D16/subgroups','Powers of two in D_16','Choose By orbit. Where do the orbits of size eight come from?'],
+    ['A5/subgroups','Simplicity of A_5','Which two points are fixed by every element? What does that tell you?'],
+    ['S5/subgroups','Sylow subgroups in S_5','Find the orbits of Sylow 2-, 3- and 5-subgroups. Compare their sizes.'],
+    ['Q8rtC27/subgroups','A large kernel in Q_8 ⋊ C_27','How can a group of order 216 act on its subgroups through just twelve permutations?']
+  ]},
+  cosets:{question:'How does D_6 act on the six cosets of a reflection subgroup?',ids:[
+    3,
+    ['SD8/cosets/h10','SD_8 on the cosets of ⟨s⟩','The Galois action on the eight roots of x⁸ − 2 over ℚ'],
+    19,
+    ['D4/cosets/rot','Two cosets in D_4','Which buttons swap the two cosets of the rotation subgroup?'],
+    ['D4/cosets/f','Four cosets in D_4','Press f. Which cosets does it fix? Where are they on the square?'],
+    ['Q8/cosets/center','Divide Q_8 by its center','Why do i and −i give the same permutation of four cosets?'],
+    ['A4/cosets/h1','Three cosets in A_4','Find all the buttons that act trivially. Which subgroup do they form?'],
+    ['A4/cosets/rot','Four cosets in A_4','How does a 3-cycle permute the four points of a tetrahedron?'],
+    4,
+    ['S4/cosets/h2','Three pairings in S_4','A Sylow 2-subgroup stabilizes a pairing. Which elements fix all three pairings?'],
+    ['S4/cosets/h12','A normal V_4 in S_4','Why do all six cosets collapse to one conjugate?'],
+    ['S4/cosets/h13','A nonnormal V_4 in S_4','Again there are six cosets. How many different conjugates do they give now?'],
+    7,23,
+    ['A5/cosets/h6','Six cosets of D_5 in A_5','How does a 5-cycle act on the six cosets of a dihedral group of order ten?'],
+    ['A5/cosets/rot','Twelve cosets in A_5','Follow the map onto six conjugates. Which two cosets share each image?'],
+    ['S5/cosets/h7','Six points for S_5','The stabilizer normalizes a group of order five. How many points does a transposition fix?']
+  ]}
 };
+for(const card of Object.values(cards))card.ids=card.ids.map(item=>typeof item==='number'?item:examples.push(item)-1);
 const comparisons=examples.flatMap(([path],i)=>path.includes('+')?[i]:[]);
 let panels=[],side='right',linked=true,active=0,dialog=$('#dialog'),cancelMotion=()=>{},byOrder=false;
 const initialLayout=kind=>kind==='elements'?'classes':'auto';
@@ -135,7 +194,7 @@ function loadPage(){
   const key=bits.join('/');
   active=0;
   const ex=history.state?.example===key && examples.find(([path])=>path===key);
-  showExample(ex && exampleTitle(ex[1]),ex?.[2]);
+  showExample(ex && exampleTitle(ex[1]),ex?exampleTitle(ex[2]):null);
   if(!bits[0]||bits[0]==='home')return home();
   panels=bits.join('/').split('+').slice(0,2).map(part=>{
     const [key,k,id]=part.split('/');
@@ -202,7 +261,7 @@ function render(){
   if(location.hash!=='#'+hash){
     const keep=history.state?.example===hash.replace(/\/left$/,'');
     if(!keep)showExample();
-    history.replaceState(keep?history.state:{section:history.state?.section==='groups'?'groups':'actions'},'','#'+hash);
+    history.replaceState(keep?history.state:{section:history.state?.section==='groups'?'groups':'examples'},'','#'+hash);
   }
   navigation();
   panels.forEach((s,k)=>{
@@ -566,7 +625,7 @@ function modal(title,body,cls=''){
   if(!dialog.open)dialog.showModal();
   dialog.scrollTop=0;highlightSection();
 }
-const exampleTitle=title=>title.replace(/(?:Dic|[A-Z])_[0-9]+/g,t=>m(t));
+const exampleTitle=title=>title.replace(/(?:Dic|SD|[A-Z])_[0-9]+|⟨s⟩/g,t=>m(t));
 function catalog(selected){
   const list=Actions.entries;
   const key=e=>byOrder?'Order '+e.size:e.family;
@@ -588,15 +647,11 @@ function groupsMenu(s){
 }
 function highlightSection(){
   const section=dialog.open&&dialog.dataset.section||
-    ($('#actions-list')?.open?'actions':panels.length===2?'compare':!panels.length?'home':history.state?.section||'actions');
+    (panels.length===2?'compare':!panels.length?'home':history.state?.section==='groups'?'groups':'examples');
   for(const item of document.querySelectorAll('#tools [data-section]')){
     if(item.dataset.section===section)item.setAttribute('aria-current','page');
     else item.removeAttribute('aria-current');
   }
-}
-function markAction(){
-  for(const b of document.querySelectorAll('.action-menu button'))
-    b.setAttribute('aria-pressed',b.dataset.do==='action:'+panels[active]?.kind);
 }
 function navigation(){
   const home='#home'+sideSuffix();
@@ -604,42 +659,57 @@ function navigation(){
   const tool=(key,label,path,cls='choose')=>btn(key,(path?icon(path):'')+label,cls,'data-section="'+key+'" aria-haspopup="dialog"');
   $('#tools').innerHTML='<a class="quiet" data-section="home" href="'+home+'">'+icon('M3 10l9-8 9 8v11h-6v-8H9v8H3z')+'Home</a>'+
     tool('groups','Groups','M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z')+
-    '<details id="actions-list"><summary class="choose" data-section="actions">Actions '+down+'</summary>'+
-    '<div class="action-menu">'+panelSelector()+join(Object.entries(actionNames),([kind,name])=>
-      btn('action:'+kind,name,'',on(panels[active]?.kind===kind)))+'</div></details>'+
     tool('examples','Examples','M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15')+
     btn('compare',icon('M3 8h18l-5-5M21 16H3l5 5')+'Compare','choose','data-section="compare" title="'+
       (panels.length===1?'Compare this action side by side':'Choose a comparison')+'"')+
     '<div class="guide-tools">'+tool('side',(side==='right'?'Left-to-right':'Right-to-left')+down)+
     tool('help','How to use','M21.5 12a9.5 9.5 0 1 1-19 0 9.5 9.5 0 0 1 19 0M9 9a3 3 0 1 1 4 2.82c-1 .5-1 1-1 2M12 17h.01','quiet')+'</div>';
-  $('#actions-list').ontoggle=()=>{
-    const target=$('.action-menu select');
-    if(target){
-      target.value=active;
-      markAction();
-    }
-    highlightSection();
-  };
   highlightSection();
 }
-for(const event of ['click','focusin'])document.addEventListener(event,e=>{
-  const list=$('#actions-list[open]');
-  if(list&&!list.contains(e.target))list.open=false;
-});
-function exampleMenu(compareOnly=false){
-  const items=ids=>join(ids,i=>{
-    const [,title,desc]=examples[i];
-    return btn('example:'+i,exampleTitle(title)+'<small>'+desc+'</small>','example');
-  });
-  modal(compareOnly?'Compare actions':'Examples',compareOnly?items(comparisons):
-    join(Object.entries(cards),([kind,card])=>'<h3>'+actionNames[kind]+'</h3>'+items(card.ids))+
-    '<h3>Compare actions</h3>'+items(comparisons),'example-menu');
+function exampleContent(i){
+  const [,title,desc]=examples[i];
+  return preview(i,true)+'<span>'+exampleTitle(title)+'<small>'+exampleTitle(desc)+'</small></span>'+icon('M4 12h16m-6-6 6 6-6 6');
 }
+function exampleMenu(compareOnly=false){
+  if(compareOnly){
+    const items=join(comparisons,i=>{
+      const [,title,desc]=examples[i];
+      return btn('example:'+i,exampleTitle(title)+'<small>'+exampleTitle(desc)+'</small>','example');
+    });
+    return modal('Compare actions',items,'example-menu');
+  }
+  const current=panels[active];
+  const sections=join(Object.entries(cards),([kind,{ids}],k)=>
+    '<details class="gallery" data-kind="'+kind+'" '+(current?.kind===kind?'open':'')+'><summary>'+
+    (k+1)+'. '+actionNames[kind]+' <small>('+ids.length+')</small></summary></details>');
+  modal('Examples',btn('compare-examples','Compare examples side by side →','outlink')+sections,'example-menu');
+  for(const list of dialog.querySelectorAll('.gallery')){
+    const fill=()=>{
+      if(!list.open||list.childElementCount>1||!list.isConnected)return;
+      const {ids}=cards[list.dataset.kind];
+      list.insertAdjacentHTML('beforeend',join(ids,i=>btn('example:'+i,exampleContent(i),'starter',
+        current&&examples[i][0]===actionRoute(current)?'aria-current="true"':'')));
+    };
+    list.ontoggle=fill;
+    fill();
+  }
+}
+const thumbnailCache=new Map();
 // Render static, non-focusable versions of the actual action graphs.
 function preview(i,mini=false){
-  const s=create(...examples[i][0].split('/'));
-  s.a=Actions.make(s.G,s.kind,s.H);
-  if(mini)return actionThumbnail(s);
+  const key=side+':'+i;
+  if(mini&&thumbnailCache.has(key))return thumbnailCache.get(key);
+  const build=()=>{
+    const s=create(...examples[i][0].split('/'));
+    s.a=Actions.make(s.G,s.kind,s.H);
+    return s;
+  };
+  if(mini){
+    const svg=actionThumbnail(examples[i][0],side,build);
+    thumbnailCache.set(key,svg);
+    return svg;
+  }
+  const s=build();
   // Use the live renderer unchanged. The enclosing link owns all interaction.
   const svg=Draw.figure(s,Draw.plan(s));
   return svg.replace('class="figure','class="figure overview')
@@ -652,14 +722,10 @@ function home(){
   panels=[];
   $('#comparison-tools').innerHTML='';
   navigation();
-  const starters=ids=>join(ids,i=>{
-    const [hash,title,desc]=examples[i];
-    return '<a class="starter" data-section="examples" href="#'+hash+sideSuffix()+'">'+preview(i,true)+
-      '<span>'+exampleTitle(title)+'<small>'+desc+'</small></span>'+icon('M4 12h16m-6-6 6 6-6 6')+'</a>';
-  });
+  const starters=ids=>join(ids,i=>'<a class="starter" data-section="examples" href="#'+examples[i][0]+sideSuffix()+'">'+exampleContent(i)+'</a>');
   const tiles=join(Object.entries(cards),([kind,{ids,question}],i)=>{
     const first=ids[0],href='#'+examples[first][0]+sideSuffix();
-    return `<section><a class="action-title" data-section="actions" href="${href}"><h2>${i+1}. ${actionNames[kind]}</h2>${m(formula({kind}))}</a>
+    return `<section><a class="action-title" data-section="examples" href="${href}"><h2>${i+1}. ${actionNames[kind]}</h2>${m(formula({kind}))}</a>
       <p><em>${exampleTitle(question)}</em></p>
       <a class="main-preview" data-section="examples" href="${href}" aria-label="Explore ${examples[first][1].replaceAll('_','')}">${preview(first)}</a>
       <h3>Starter examples</h3>${starters(ids.slice(0,2))}
@@ -922,12 +988,12 @@ document.addEventListener('click',e=>{
     case 'examples':return exampleMenu();
     case 'example':return navigate(examples[n][0],'examples',true);
     case 'compare':if(panels.length!==1)return exampleMenu(true);break;
-    case 'action':if(!panels.length)return navigate(examples[cards[arg].ids[0]][0],'actions');break;
+    case 'compare-examples':return exampleMenu(true);
     case 'side':return conventions();
     case 'useSide':
       if(!panels.length){side=arg;dialog.close();history.replaceState(null,'','#home'+sideSuffix());return home()}
       break;
-    case 'help':return modal('Explore an action','<p><strong>Conjugacy class boxes</strong> keep each class together. Press a group button to trace its permutation. Hover over a word to follow its image. Choose Solo to isolate the selected permutation. Press Escape to reset. Select By orbit for circular diagrams.</p><p>Select an action or open a starter example. Choose Groups to change the group. Compare opens examples from Home or copies your current action into a second panel. Hover over a button to see its fixator. Press it to play the permutation. Replay repeats it. Compose two moves compares two moves with a single product. Export lets you preview the recording before choosing a format. Hover over a point to see its stabilizer, click to pin it, and press Escape to clear.</p><p>Colored arrows are generator steps. A plain colored edge exchanges its endpoints. Click a generator in the legend to hide its edges. Gray lines in a lattice indicate subgroup inclusions.</p><p>In the fixed point table, a check means that the row button fixes the column point. The order table gives the length of its cycle through that point. The margins count checks or ones. A full row belongs to the kernel, and a full column is a global fixed point.</p><p>In Cosets, select any subgroup. Blue vertices are possible images of the base coset under symmetries. Try the playable symmetries below the graph.</p><p>Right actions apply buttons from left to right. Switch sides in the header to use left actions.</p>');
+    case 'help':return modal('Explore an action','<p><strong>Conjugacy class boxes</strong> keep each class together. Press a group button to trace its permutation. Hover over a word to follow its image. Choose Solo to isolate the selected permutation. Press Escape to reset. Select By orbit for circular diagrams.</p><p>Expand a section in Examples, or use the four tabs next to a group to change its action. Choose Groups to change the group. Compare opens examples from Home or copies your current action into a second panel. Hover over a button to see its fixator. Press it to play the permutation. Replay repeats it. Compose two moves compares two moves with a single product. Export lets you preview the recording before choosing a format. Hover over a point to see its stabilizer, click to pin it, and press Escape to clear.</p><p>Colored arrows are generator steps. A plain colored edge exchanges its endpoints. Click a generator in the legend to hide its edges. Gray lines in a lattice indicate subgroup inclusions.</p><p>In the fixed point table, a check means that the row button fixes the column point. The order table gives the length of its cycle through that point. The margins count checks or ones. A full row belongs to the kernel, and a full column is a global fixed point.</p><p>In Cosets, select any subgroup. Blue vertices are possible images of the base coset under symmetries. Try the playable symmetries below the graph.</p><p>Right actions apply buttons from left to right. Switch sides in the header to use left actions.</p>');
   }
   if(!panels.length)return;
   const s=eventState(e),{G,a}=s;
@@ -954,7 +1020,7 @@ document.addEventListener('click',e=>{
   switch(cmd){
     case 'group':return groupsMenu(s);
     case 'pick':showExample();panels[active]=create(arg,s.kind);history.replaceState({section:'groups'},'');break;
-    case 'action':case 'kind':showExample();setKind(s,arg);history.replaceState({section:'actions'},'');break;
+    case 'kind':showExample();setKind(s,arg);history.replaceState({section:'examples'},'');break;
     case 'compare':{
       const copy=create(G.key,s.kind,s.H.id);
       for(const k of Object.keys(copy))if(typeof copy[k]!=='function')copy[k]=Array.isArray(s[k])?s[k].slice():s[k];
@@ -1031,7 +1097,6 @@ document.addEventListener('change',e=>{
   if(key==='target'){
     active=+e.target.value;
     if(dialog.open)return groupsMenu(panels[active]);
-    markAction();
     return;
   }
   const s=eventState(e);
@@ -1076,9 +1141,6 @@ function hover(e,out){
 for(const event of ['mouseover','focusin','mouseout','focusout'])document.addEventListener(event,e=>hover(e,event.endsWith('out')));
 document.addEventListener('keydown',e=>{
   if($('#tikz-view'))return;
-  if(e.key==='Escape'&&$('#actions-list[open]')){
-    $('#actions-list').open=false;$('#actions-list summary').focus();return;
-  }
   if(e.key==='Escape'&&!dialog.open)for(const s of panels){
     if(s.plan.classes&&s.permutation!=null)showPermutation(s,null);
     s.pin=null;highlight(s,null);

@@ -337,18 +337,18 @@ dialog[open]:has(.movie){display:flex;flex-direction:column;height:92dvh}
 .tools :is(a,button,summary){border-radius:8px;gap:6px;font-size:13px;padding:8px 10px;min-height:36px;font-weight:550}
 .tools .choose,.tools .icon{color:var(--forest)}
 .tools a{border:1px solid transparent}
-.tools [aria-current="page"],.tools a:hover,.tools summary:hover,.action-menu button[aria-pressed=true]{background:var(--mint);color:var(--green);border-color:#99c8be}
-#actions-list{position:relative}
-.tools summary{display:flex;align-items:center;cursor:pointer;border:1px solid var(--border);list-style:none}
-.tools summary::-webkit-details-marker{display:none}
-.tools summary:focus-visible,.starters summary:focus-visible{outline:3px solid #2ca799;outline-offset:2px}
-.tools [open] summary svg{transform:rotate(180deg)}
-.action-menu{position:absolute;left:50%;transform:translateX(-50%);z-index:9;top:calc(100% + 6px);min-width:222px;padding:6px;background:white;border:1px solid var(--border);border-radius:11px;box-shadow:0 8px 26px #12383a20}
-.action-menu :is(button,select){width:100%;max-width:100%;justify-content:start}
-.action-menu select{margin-bottom:6px}
+.tools [aria-current="page"],.tools a:hover{background:var(--mint);color:var(--green);border-color:#99c8be}
+.gallery summary:focus-visible,.starters summary:focus-visible{outline:3px solid #2ca799;outline-offset:2px}
 .comparison-tools{margin-top:12px;justify-content:flex-end}
-.example-menu .inside h3{margin:9px 12px;color:var(--green)}
-.example-menu .example+h3{border-top:1px solid var(--line);padding-top:14px}
+.example-menu{width:min(590px,95vw)}
+.example-menu .inside>.outlink{margin:0 0 10px}
+.gallery+.gallery{border-top:1px solid var(--line)}
+.gallery summary{font-size:16px;font-weight:600;padding:14px 2px;cursor:pointer}
+.gallery summary small{color:var(--soft);font-weight:400}
+.gallery[open] summary,.gallery summary:hover{color:var(--green)}
+.gallery .starter{width:100%;border-radius:0;white-space:normal;text-align:left}
+.gallery .starter[aria-current]{background:var(--mint)}
+.gallery .starter>.icon{flex:none}
 .switchboard .buttons{display:grid;grid-template-columns:repeat(var(--cols,4),minmax(0,1fr));gap:5px}
 .switchboard .g{min-width:0;padding:5px 2px}
 .switchboard .g .math{flex:none}
@@ -394,7 +394,6 @@ dialog[open]:has(.movie){display:flex;flex-direction:column;height:92dvh}
  .header h1{width:auto;font-size:17px}
  .header .brand{font-size:17px}
  .starter .preview{width:48px;height:48px}
- .action-menu{left:15%}
  .starters .overview{height:185px}
 }
 .directory p{margin:6px 0 16px}
