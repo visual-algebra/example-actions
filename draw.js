@@ -172,6 +172,10 @@ const Draw=(()=>{
     const stretch=G.key==='D4'||a4||hex||subs.length>=90?1:Math.max(1,Math.min(2.7,
       (G.custom?Math.max(breadth*.69,Math.min(breadth,520),128*(orders.length-1)):breadth)/levels.at(-1)));
     if(stretch>1)levels.forEach((v,i)=>levels[i]=v*stretch);
+    // The coset picker has room above and below the wide reflection row.
+    // Give most of it to the two ranks of the top Klein four interval.
+    const tallPicker=picker&&G.key==='D16';
+    if(tallPicker)levels.splice(0,levels.length,0,460,865,1200,1510,1800);
     // Two successive levels of long arcs need room on *both* sides of
     // their shared gap, particularly in the 2-groups of order 32.
     const widest=orders.map(n=>Math.max(...subs.filter(h=>h.members.length===n).map(h=>h.conjugates.length)));
@@ -186,7 +190,7 @@ const Draw=(()=>{
     if(!picker&&s.ordering&&s.ordering!=='auto')reorder(s,pts);
     const k=s.a.aut,interval=picker&&k?k.interval:[];
     const names=subs.map(h=>s.types?h.type:s.name(h));
-    const maxSize=hex?38*widen:!G.custom||a4?26:Math.max(28,Math.min(picker?46:42,Math.round(breadth/(picker?20:31))));
+    const maxSize=tallPicker?64:hex?38*widen:!G.custom||a4?26:Math.max(28,Math.min(picker?46:42,Math.round(breadth/(picker?20:31))));
     const rx=pts.map(([x,y],i)=>{
       if(hex){
         const h=subs[i];
@@ -197,14 +201,18 @@ const Draw=(()=>{
       if(!G.custom)return Math.min(G.key==='D4'?50:42,3+13*em(names[i]));
       if(a4&&!s.types&&s.notation==='perm')return [30,121,45,45,45,45,64,64,64,27][i];
       const near=Math.min(260,...pts.filter(([a,b])=>b===y&&a!==x).map(([a])=>Math.abs(a-x)));
+      // The central rotation subgroup needs less space than its two
+      // neighboring Klein four groups. Share the available gap.
+      if(tallPicker&&subs[i].members.length===4&&subs[i].gens.length>1)
+        return Math.min(96,4+em(names[i])*maxSize/2);
       return Math.min(near*(picker?.45:.39),4+em(names[i])*maxSize/2);
     });
     const ry=pts.map(()=>hex?28*widen:Math.round(maxSize*.7));
     clearCovers(subs,pts,rx,ry);
     const xs=pts.map(p=>p[0]),height=levels.at(-1);
-    const margin=hexAction?135:hex?112*widen:G.key==='Dic6'?112:columns[G.key]&&!a4?78:Math.max(105,maxSize*3.4);
+    const margin=tallPicker?124:hexAction?135:hex?112*widen:G.key==='Dic6'?112:columns[G.key]&&!a4?78:Math.max(105,maxSize*3.4);
     const left=Math.min(...xs)-margin,right=Math.max(...xs)+margin;
-    const numberSize=hex?34*widen:Math.min(44,Math.max(21,Math.round((right-left)/38),Math.round(height/30)));
+    const numberSize=tallPicker?52:hex?34*widen:Math.min(44,Math.max(21,Math.round((right-left)/38),Math.round(height/30)));
     const headingSize=hex?28*widen:Math.round(numberSize*.81);
     const gutter=hex?36*widen:Math.max(34,headingSize*1.48);
     const pad=Math.max(57,maxSize*(s.gens?.length>2?2.3:1.6));
@@ -236,8 +244,11 @@ const Draw=(()=>{
     subs.forEach((h,i)=>{
       const status=picker&&s.a.cos?(h===s.H?' selected':hi(h)?' between':''):s.normal&&h.normal?' normal':'';
       const attr=picker?'data-h="'+h.id+'"':'data-p="'+i+'"';
-      const size=a4?26:Math.min(maxSize,(rx[i]*2-6)/em(names[i]));
-      front+='<g '+attr+' class="node sub'+status+'" tabindex="0" role="button" aria-label="'+d.plain(s.name(h))+'" transform="translate('+pts[i]+')"><title>'+d.plain(s.name(h)+' ≅ '+h.type)+' · '+(h.normal?'Normal subgroup':h.conjugates.length+' conjugates')+'</title><rect class="face" x="'+(-rx[i])+'" y="'+(-ry[i])+'" width="'+(2*rx[i])+'" height="'+(2*ry[i])+'" rx="10"/>'+d.label(0,0,names[i],size)+'</g>';
+      const fit=(rx[i]*2-6)/em(names[i]);
+      const size=a4?26:Math.min(maxSize,fit/(tallPicker ? .86:1));
+      const label=d.label(0,0,names[i],size);
+      const text=tallPicker&&size>fit?label.replace('<text ','<text transform="scale('+(fit/size)+' 1)" '):label;
+      front+='<g '+attr+' class="node sub'+status+'" tabindex="0" role="button" aria-label="'+d.plain(s.name(h))+'" transform="translate('+pts[i]+')"><title>'+d.plain(s.name(h)+' ≅ '+h.type)+' · '+(h.normal?'Normal subgroup':h.conjugates.length+' conjugates')+'</title><rect class="face" x="'+(-rx[i])+'" y="'+(-ry[i])+'" width="'+(2*rx[i])+'" height="'+(2*ry[i])+'" rx="10"/>'+text+'</g>';
     });
     return {pts,rx,ry,back,front,ids:subs.map((_,i)=>i),box,lattice:true,hex,stretch,maxSize};
   }

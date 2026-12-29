@@ -375,7 +375,7 @@ function tableView(s){
   return '<section class="sheet table"><div class="tabs">'+btn('fixed','Fixed point table','tab',on(!s.orders))+btn('orders','Order table','tab',on(s.orders))+btn('bigtable',expand,'icon-btn push','aria-label="Enlarge table"')+'</div>'+
     '<div class="scroll"><table class="'+(a.points.some(i=>s.d.plain(s.point(i)).length>(a.points.length<=8?5:4))||a.points.length>13?'vertical':'')+'"><thead><tr><th>'+m('g')+'</th>'+headers+'<th>Σ</th></tr></thead><tbody>'+body+
     '</tbody><tfoot><tr><th>Σ</th>'+join(cols,i=>'<th data-p="'+i+'">'+a.stab[i].members.length+'</th>')+'<th>'+total+'</th></tr></tfoot></table></div>'+
-    '<div class="count">'+total+(s.orders?' ones':' checks')+' ÷ '+G.size+' buttons = <strong>'+plural(a.orbits.length,'orbit')+'</strong></div></section>';
+    '<div class="count">'+total+(s.orders?' ones':' checks')+' ÷ '+G.size+' elements = <strong>'+plural(a.orbits.length,'orbit')+'</strong></div></section>';
 }
 const plural=(n,t)=>n+' '+t+(n===1?'':'s');
 function details(s){
