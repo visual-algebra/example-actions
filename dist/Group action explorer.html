@@ -8458,6 +8458,23 @@ const Draw=(()=>{
     for(let i=0;i<n;i=best[i].end)result.push({start:i,...best[i]});
     return result;
   }
+  // Orbit diagrams have no surrounding lattice labels. Use the space inside
+  // each disc, and wrap long generating sets only at a generator boundary.
+  const orbitRadius=38;
+  function orbitLabel(d,word,r){
+    const pieces=word.split(/, /);
+    let lines=[word],width=em(word);
+    if(pieces.length>1&&width>3.05){
+      for(let i=1;i<pieces.length;i++){
+        const pair=[pieces.slice(0,i).join(', ')+',',pieces.slice(i).join(', ')];
+        const longest=Math.max(...pair.map(em));
+        if(longest<width*.94){lines=pair;width=longest}
+      }
+    }
+    const multi=lines.length===2;
+    const size=Math.min(r*(multi ? .66:1.05),r*(multi?1.56:1.82)/width);
+    return lines.map((line,i)=>d.label(0,multi?(i-.5)*size*1.08:0,line,size)).join('');
+  }
   function arrange(a,orbits){
     // Pack orbit components into balanced rows. Follow a long generator
     // cycle whenever one exists so that the visible order has meaning.
@@ -8466,10 +8483,19 @@ const Draw=(()=>{
       const cycle=[...a.G.gens.map(g=>a.perms[g]),...a.perms].map(p=>cycles(p).find(c=>c.includes(o[0]))).find(c=>c.length===n);
       return {ids:cycle||o,r,w:2*r+142,h:n<=2?134:2*r+139};
     });
-    const limit=Math.max(...blocks.map(b=>b.w),Math.sqrt(blocks.reduce((t,b)=>t+b.w*b.h,0)*1.7));
+    // Try several row widths. A long row of singleton orbits should not
+    // force every component to shrink to fit the panel.
     blocks.sort((a,b)=>b.h-a.h);
-    const rows=balancedRows(blocks.map(b=>b.w),limit+20).map(({start,end,used})=>
-      ({w:used,h:blocks[start].h,blocks:blocks.slice(start,end)}));
+    const target=Math.sqrt(blocks.reduce((t,b)=>t+b.w*b.h,0));
+    let rows,best=Infinity;
+    for(const ratio of [.9,1,1.1,1.2,1.3,1.4]){
+      const limit=Math.max(blocks[0].w,target*ratio+20);
+      const candidate=balancedRows(blocks.map(b=>b.w),limit).map(({start,end,used})=>
+        ({w:used,h:blocks[start].h,blocks:blocks.slice(start,end)}));
+      const width=Math.max(...candidate.map(row=>row.w)),height=candidate.reduce((sum,row)=>sum+row.h,0);
+      const score=Math.max(width,1.08*height)+.025*(width+height);
+      if(score<best){best=score;rows=candidate}
+    }
     let y=0;
     for(const row of rows){
       let x=-row.w/2;
@@ -8646,6 +8672,7 @@ const Draw=(()=>{
     }
     const orbits=ids?a.orbits.filter(o=>ids.includes(o[0])):s.focus>=0?[a.orbits[s.focus]]:a.orbits;
     const visible=orbits.flat();
+    const byOrbit=a.kind==='subgroups'||a.kind==='elements'&&(s.focus>=0||!!ids||!['cayley','cycles'].includes(s.layout));
     let pts,back='',front='',routes,box;
     if(a.kind==='multiply'||a.cos&&a.H.id==='e'){
       const base=d.layout({gens:s.gens,layout:s.layout==='octagon'?'octagon':'auto'});
@@ -8690,6 +8717,17 @@ const Draw=(()=>{
       const angles=cycle.map((_,k)=>{
         const t=(k-offset)*step;
         if(n<9)return t;
+        // Spread the clearance around the entire semicircle instead
+        // of pushing a neighbor into the next enlarged orbit node.
+        if(byOrbit){
+          if(offset%1!==0)return t;
+          const angle=Math.atan2(Math.sin(t),Math.cos(t));
+          const first=Math.max(step,Math.acos(1-1.2*orbitRadius/radius));
+          const last=n%2?Math.PI:Math.PI-step;
+          if(Math.abs(angle)<.001||Math.abs(angle)>last+.001)return t;
+          const end=n%2?Math.PI:Math.PI-first;
+          return Math.sign(angle)*(first+(Math.abs(angle)-step)*(end-first)/(last-step));
+        }
         const limit=1.20*29/radius;
         if(Math.abs(Math.cos(t))<.05||Math.abs(Math.sin(t))<.01)return t;
         const fixed=cycle.some(i=>mirror[i]===i);
@@ -8706,15 +8744,15 @@ const Draw=(()=>{
     }
     const names=visible.map(i=>label(s,i,a));
     const long=Math.max(...names.map(w=>w.length));
-    const r=routes?23:Math.min(53,Math.max(26,long*3.9+8));
-    if(r>30)pts=pts.map(([x,y])=>[x*r/29,y*r/29]);
+    const r=byOrbit?orbitRadius:routes?23:Math.min(53,Math.max(26,long*3.9+8));
+    if(!byOrbit&&r>30)pts=pts.map(([x,y])=>[x*r/29,y*r/29]);
     const rx=pts.map(()=>r),ry=pts.map(()=>r);
     for(const [j,i] of visible.entries()){
       const w=names[j],blue=a.aut?.blue.includes(i);
       const point=s.preimage?s.preimage[i]:i;
       const fill=s.preimage?fiber(point):a.cos?cosetColor(blue):routes||a.kind==='elements'&&s.layout==='cayley'&&back?'#dfe1e3':'#f4f7f8';
       const title=s.preimage?d.plain(w+' ∈ '+s.point(point)):d.plain(w+' · stab = '+s.name(a.stab[i]));
-      front+='<g class="node" role="button" tabindex="0" data-site="'+i+'" data-p="'+point+'" transform="translate('+pts[i]+')" aria-label="'+title+'"><title>'+title+'</title><circle class="face" r="'+r+'" fill="'+fill+'"/>'+d.label(0,0,w,G.key==='S4xC2'?Math.min(23,(2*r-8)/em(w)):font(w,2*r-4,24))+'</g>';
+      front+='<g class="node" role="button" tabindex="0" data-site="'+i+'" data-p="'+point+'" transform="translate('+pts[i]+')" aria-label="'+title+'"><title>'+title+'</title><circle class="face" r="'+r+'" fill="'+fill+'"/>'+(byOrbit?orbitLabel(d,w,r):d.label(0,0,w,G.key==='S4xC2'?Math.min(23,(2*r-8)/em(w)):font(w,2*r-4,24)))+'</g>';
     }
     if(!box)box=d.geometry.bounds(visible.map(i=>pts[i]),r+53);
     const outward=[];
@@ -8769,7 +8807,7 @@ const Draw=(()=>{
         box=d.geometry.bounds(corners,0);
       }
     }
-    return {pts,rx,ry,ids:visible,box,back,front,outward,loopAngles,routes,rim,ringSteps,stabilizers};
+    return {byOrbit,pts,rx,ry,ids:visible,box,back,front,outward,loopAngles,routes,rim,ringSteps,stabilizers};
   }
   // Draw the action within each order level as arcs on two sides of a
   // line. Interleaved intervals cross on the same side. Nested intervals
@@ -9067,7 +9105,7 @@ const Draw=(()=>{
     }
     return '<svg role="group" aria-label="'+(picker?'Subgroup lattice':'Action graph')+'" class="figure'+(p.reference?' reference':'')+(p.hex?' hex-lattice':p.stretch>1?' tall-lattice':'')+(picker?' picker':'')+'" viewBox="'+p.box.join(' ')+'">'+p.back+(picker?'':edges(s,a,p))+p.front+extra+'</svg>';
   }
-  return {balancedRows,classColor,plan,lattice,figure,edges,inks,keyEdge,fiber,cosetColor,label,font};
+  return {orbitLabel,balancedRows,classColor,plan,lattice,figure,edges,inks,keyEdge,fiber,cosetColor,label,font};
 })();
 if(typeof module!=='undefined')module.exports=Draw;
 
@@ -9433,12 +9471,12 @@ function centerLattice(box,s,h){
 }
 function canvas(s,p,picker=false){
   const svg=Draw.figure(s,p,picker);
-  const largeGrid=p.classes&&(p.box[2]>950||p.box[3]>800);
+  const largeGrid=(p.classes||p.byOrbit)&&(p.box[2]>950||p.box[3]>800);
   if(!detached&&!largeGrid&&!p.reference&&(!p.lattice||s.G.subgroups.length<90))return '<div class="canvas">'+svg+'</div>';
   const jump=p.lattice?choose('locate','Find a subgroup',opt('','Find a subgroup…','')+
     join(s.G.subgroups,h=>opt(h.id,s.d.plain(s.name(h))+' · order '+h.members.length,null))):'';
   const zoom=p.lattice&&s.latticeZoom;
-  const width=p.box[2]*(p.reference?(p.lattice ? .73 : 18/p.fontSize):.76);
+  const width=p.box[2]*(p.byOrbit?1:p.reference?(p.lattice ? .73 : 18/p.fontSize):.76);
   return '<div class="row pan-tools">'+jump+btn('fit',zoom?'Fit lattice':'Zoom in','choose')+'</div>'+
     '<div class="canvas pan-lattice'+(zoom?'':' fit')+'" tabindex="0" style="--sheet-width:'+width+'px">'+svg+'</div>';
 }
@@ -9972,11 +10010,11 @@ function mapView(s,mode,i){
     let body='';
     if(t<.96)body='<g opacity="'+Math.min(1,(.96-t)*7)+'">'+Draw.edges(view,source,{...p,pts,rx,ry:rx,progress:b},true)+join(source.points,j=>{
       const str=Draw.label(view,j,source);
-      return '<g transform="translate('+pts[j]+')"><circle r="'+rx[j]+'" fill="'+col(map[j])+'" stroke="#243742"/>'+s.d.label(0,0,str,Draw.font(str,rx[j]*2-4))+'</g>';
+      return '<g transform="translate('+pts[j]+')"><circle r="'+rx[j]+'" fill="'+col(map[j])+'" stroke="#243742"/>'+(p.byOrbit?Draw.orbitLabel(s.d,str,rx[j]):s.d.label(0,0,str,Draw.font(str,rx[j]*2-4)))+'</g>';
     })+'</g>';
     if(t>.8)body+='<g transform="translate('+(-u)+' '+(-v)+')" opacity="'+Math.min(1,(t-.8)*6)+'">'+Draw.edges(view,target,q)+join(image,j=>{
       const str=Draw.label(view,j,target);
-      return '<g transform="translate('+q.pts[j]+')"><circle r="'+q.rx[j]+'" fill="'+col(j)+'" stroke="#243742"/>'+s.d.label(0,0,str,Draw.font(str,q.rx[j]*2-4))+'</g>';
+      return '<g transform="translate('+q.pts[j]+')"><circle r="'+q.rx[j]+'" fill="'+col(j)+'" stroke="#243742"/>'+(q.byOrbit?Draw.orbitLabel(s.d,str,q.rx[j]):s.d.label(0,0,str,Draw.font(str,q.rx[j]*2-4)))+'</g>';
     })+'</g>';
     movie.innerHTML='<svg class="figure" viewBox="'+[-w/2,-h/2,w,h].join(' ')+'">'+body+'</svg>';
   }

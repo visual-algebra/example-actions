@@ -219,12 +219,12 @@ function centerLattice(box,s,h){
 }
 function canvas(s,p,picker=false){
   const svg=Draw.figure(s,p,picker);
-  const largeGrid=p.classes&&(p.box[2]>950||p.box[3]>800);
+  const largeGrid=(p.classes||p.byOrbit)&&(p.box[2]>950||p.box[3]>800);
   if(!detached&&!largeGrid&&!p.reference&&(!p.lattice||s.G.subgroups.length<90))return '<div class="canvas">'+svg+'</div>';
   const jump=p.lattice?choose('locate','Find a subgroup',opt('','Find a subgroup…','')+
     join(s.G.subgroups,h=>opt(h.id,s.d.plain(s.name(h))+' · order '+h.members.length,null))):'';
   const zoom=p.lattice&&s.latticeZoom;
-  const width=p.box[2]*(p.reference?(p.lattice ? .73 : 18/p.fontSize):.76);
+  const width=p.box[2]*(p.byOrbit?1:p.reference?(p.lattice ? .73 : 18/p.fontSize):.76);
   return '<div class="row pan-tools">'+jump+btn('fit',zoom?'Fit lattice':'Zoom in','choose')+'</div>'+
     '<div class="canvas pan-lattice'+(zoom?'':' fit')+'" tabindex="0" style="--sheet-width:'+width+'px">'+svg+'</div>';
 }
@@ -758,11 +758,11 @@ function mapView(s,mode,i){
     let body='';
     if(t<.96)body='<g opacity="'+Math.min(1,(.96-t)*7)+'">'+Draw.edges(view,source,{...p,pts,rx,ry:rx,progress:b},true)+join(source.points,j=>{
       const str=Draw.label(view,j,source);
-      return '<g transform="translate('+pts[j]+')"><circle r="'+rx[j]+'" fill="'+col(map[j])+'" stroke="#243742"/>'+s.d.label(0,0,str,Draw.font(str,rx[j]*2-4))+'</g>';
+      return '<g transform="translate('+pts[j]+')"><circle r="'+rx[j]+'" fill="'+col(map[j])+'" stroke="#243742"/>'+(p.byOrbit?Draw.orbitLabel(s.d,str,rx[j]):s.d.label(0,0,str,Draw.font(str,rx[j]*2-4)))+'</g>';
     })+'</g>';
     if(t>.8)body+='<g transform="translate('+(-u)+' '+(-v)+')" opacity="'+Math.min(1,(t-.8)*6)+'">'+Draw.edges(view,target,q)+join(image,j=>{
       const str=Draw.label(view,j,target);
-      return '<g transform="translate('+q.pts[j]+')"><circle r="'+q.rx[j]+'" fill="'+col(j)+'" stroke="#243742"/>'+s.d.label(0,0,str,Draw.font(str,q.rx[j]*2-4))+'</g>';
+      return '<g transform="translate('+q.pts[j]+')"><circle r="'+q.rx[j]+'" fill="'+col(j)+'" stroke="#243742"/>'+(q.byOrbit?Draw.orbitLabel(s.d,str,q.rx[j]):s.d.label(0,0,str,Draw.font(str,q.rx[j]*2-4)))+'</g>';
     })+'</g>';
     movie.innerHTML='<svg class="figure" viewBox="'+[-w/2,-h/2,w,h].join(' ')+'">'+body+'</svg>';
   }
