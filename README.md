@@ -6,7 +6,7 @@ Open [index.html](index.html) directly in a browser, or use the [single-file edi
 
 ## Saving a diagram
 
-**Zoom to subgroup…** centers and highlights a subgroup without changing the action. **Download TikZ** saves the complete diagram, including areas outside the zoomed view. Compile the standalone `.tex` file or copy its color definitions and `tikzpicture` into a document that loads `tikz` and `amssymb`.
+**Zoom to subgroup…** centers and highlights a subgroup without changing the action. **View TikZ** opens the complete diagram’s code, including areas outside the zoomed view. Use **Copy TikZ** to paste the picture into a document that loads `tikz` and `amssymb`. You can also download and compile the standalone `.tex` file.
 
 ## Saving an animation
 

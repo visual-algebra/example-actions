@@ -98,8 +98,8 @@ function viewHash(s,view){
     if(s[k]!=null&&s[k]!=='')opts.set(k,s[k]);
   return '#'+actionRoute(s)+sideSuffix()+'?'+opts;
 }
-const texButton=view=>btn('tex:'+view,'Download TikZ','outlink tex-download',
-  'title="Save the complete diagram as a standalone .tex file with editable TikZ code"');
+const texButton=view=>btn('tex:'+view,'View TikZ','outlink tex-download',
+  'title="View and copy TikZ code for the complete diagram" aria-haspopup="dialog"');
 function viewLink(s,view){
   if(detached)return '<a class="outlink" href="#'+actionRoute(s)+sideSuffix()+'">Full app</a>';
   return '<a class="outlink popout" target="_blank" rel="noopener" title="Open this diagram in its own tab" href="'+viewHash(s,view)+'">Pop out '+icon('M14 4h6v6M20 4L10 14M10 5H4v15h15v-6')+'</a>';
@@ -563,6 +563,33 @@ function play(s,perm,tag,g,explicit=false){
     ()=>AnimationExport.snapshot(s.el.querySelectorAll('.graph .canvas > svg')),duration+60);
   s.el.querySelector('.readout').innerHTML=tag+' '+cycleText(s,perm);
 }
+function viewTikZ(file,name){
+  const box=document.createElement('dialog');
+  box.id='tikz-view';
+  box.setAttribute('aria-labelledby','tikz-title');
+  box.innerHTML='<div class="dialog-head row"><h2 id="tikz-title">TikZ code</h2><button class="push choose" aria-label="Close">×</button></div>'+
+    '<div class="inside"><p>Paste this picture into a LaTeX document that loads <code>tikz</code> and <code>amssymb</code>.</p>'+
+    '<textarea aria-label="TikZ code" readonly wrap="off" spellcheck="false"></textarea>'+
+    '<div class="row"><button class="primary">Copy TikZ</button><button class="outlink">Download standalone .tex</button><span role="status"></span></div></div>';
+  const area=box.querySelector('textarea'),status=box.querySelector('[role=status]');
+  area.value=file.slice(file.indexOf('\\begin{tikzpicture}'),file.lastIndexOf('\\end{document}')).trim();
+  box.querySelector('.choose').onclick=()=>box.close();
+  box.onclick=e=>{if(e.target===box)box.close()};
+  box.onclose=()=>box.remove();
+  box.querySelector('.outlink').onclick=()=>DiagramTeX.save(file,name);
+  box.querySelector('.primary').onclick=async()=>{
+    area.focus();area.select();
+    try{
+      await navigator.clipboard.writeText(area.value);
+      status.textContent='Copied!';
+    }catch{
+      status.textContent=document.execCommand('copy')?'Copied!':'Code selected. Use your device’s Copy command.';
+    }
+  };
+  document.body.append(box);
+  box.showModal();
+  area.focus();area.select();
+}
 function modal(title,body,cls=''){
   cancelMotion();dialog.className=cls;
   dialog.dataset.section=({catalogue:'groups','example-menu':title==='Examples'?'examples':'compare'})[cls]||'';
@@ -906,7 +933,7 @@ document.addEventListener('click',e=>{
     case 'tex':{
       const picker=arg==='lattice';
       const svg=s.el.querySelector((picker?'.lattice':'.graph')+' .canvas > svg.figure');
-      return DiagramTeX.save(svg,[G.key,picker?'lattice':s.kind,s.kind==='cosets'?s.H.id:'',side].filter(Boolean).join('-'));
+      return viewTikZ(DiagramTeX.source(svg),[G.key,picker?'lattice':s.kind,s.kind==='cosets'?s.H.id:'',side].filter(Boolean).join('-'));
     }
     case 'expand':case 'biglat':case 'bigtable':{
       const source=s.el.querySelector(cmd==='expand'?'.graph .canvas':cmd==='biglat'?'.lattice .canvas':'.scroll');
@@ -979,6 +1006,7 @@ function hover(e,out){
 }
 for(const event of ['mouseover','focusin','mouseout','focusout'])document.addEventListener(event,e=>hover(e,event.endsWith('out')));
 document.addEventListener('keydown',e=>{
+  if($('#tikz-view'))return;
   if(e.key==='Escape'&&$('#actions-list[open]')){
     $('#actions-list').open=false;$('#actions-list summary').focus();return;
   }

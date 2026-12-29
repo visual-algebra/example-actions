@@ -107,8 +107,8 @@ const DiagramTeX=(()=>{
       ...Array.from(palette,([rgb,id])=>'\\definecolor{'+id+'}{RGB}{'+rgb+'}'),
       ...body,'\\end{tikzpicture}','\\end{document}',''].join('\n');
   }
-  function save(svg,name){
-    const url=URL.createObjectURL(new Blob([source(svg)],{type:'application/x-tex'}));
+  function save(file,name){
+    const url=URL.createObjectURL(new Blob([file],{type:'application/x-tex'}));
     const link=document.createElement('a');
     link.download=name+'.tex';link.href=url;link.click();
     setTimeout(()=>URL.revokeObjectURL(url),30000);
