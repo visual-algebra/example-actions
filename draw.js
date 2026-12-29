@@ -930,7 +930,8 @@ const Draw=(()=>{
       const [x,y]=p.pts[i],w=s.name(a.stab[i]);
       extra+='<g class="stab-label">'+(p.stabilizers?.[i]||d.label(x,y+(p.classes?54:p.ry[i]+16),w,font(w,p.classes?p.cell-10:99,17)))+'</g>';
     }
-    return '<svg role="group" aria-label="'+(picker?'Subgroup lattice':'Action graph')+'" class="figure'+(p.reference?' reference':'')+(p.hex?' hex-lattice':p.stretch>1?' tall-lattice':'')+(picker?' picker':'')+'" viewBox="'+p.box.join(' ')+'">'+p.back+(picker?'':edges(s,a,p))+p.front+extra+'</svg>';
+    const names=s.gens.map(g=>g+':'+s.word(g)).filter(pair=>/^\d+:[a-zA-Z]+$/.test(pair));
+    return '<svg role="group" data-fill-kind="'+(s.preimage?'fiber':a.cos&&!picker?'coset':'')+'" data-generators="'+names.join(' ')+'" aria-label="'+(picker?'Subgroup lattice':'Action graph')+'" class="figure'+(p.reference?' reference':'')+(p.hex?' hex-lattice':p.stretch>1?' tall-lattice':'')+(picker?' picker':'')+'" viewBox="'+p.box.join(' ')+'">'+p.back+(picker?'':edges(s,a,p))+p.front+extra+'</svg>';
   }
   return {orbitLabel,balancedRows,classColor,plan,lattice,figure,edges,inks,keyEdge,fiber,cosetColor,label,font};
 })();

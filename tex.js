@@ -69,14 +69,67 @@ const DiagramTeX=(()=>{
   function source(svg,va=false){
     const box=svg.viewBox.baseVal,k=440/Math.max(box.width,box.height);
     const dim=v=>fmt(k*v)+'pt';
-    const palette=new Map(),body=[];
-    function color(value){
+    const palette=new Map(),widths=new Map(),scales=new Set(),body=[];
+    // TeX control words contain letters only. Keep distinct stroke weights
+    // (e.g. highlighted nodes) without duplicating a definition for every path.
+    function lineWidth(el,stroke,value){
+      const role=stroke.replace(/\d+$/,'');
+      const kind=el.closest('.map-arrow')?(el.hasAttribute('stroke-dasharray')?'split':'map'):
+        el.matches('line[data-role]')?role.replace(/Edge$/,''):
+        ({latEdge:'lat',intervalEdge:'interval',classRing:'class',classLine:'class',
+          nodeRim:'rim',boxRim:'box',halo:'halo'})[role]||'edge';
+      let name=kind+'Width';
+      while(widths.has(name)&&widths.get(name)!==value)name+='Alt';
+      widths.set(name,value);
+      return '\\'+name;
+    }
+    // Name colors by use, so changing a label never recolors an unrelated edge.
+    const generators=new Map((svg.dataset.generators||'').split(' ').filter(Boolean).map(pair=>pair.split(':')));
+    for(const v of svg.querySelectorAll('.vertex[data-v]')){
+      const word=v.getAttribute('aria-label')?.split(',')[0];
+      if(/^[a-zA-Z]+$/.test(word||''))generators.set(v.dataset.v,word);
+    }
+    function colorName(el,paint,rgb){
+      if(el.dataset.texGen)return el.dataset.texGen+'Edge';
+      const edge=el.closest('g[data-edge],g[data-gen]');
+      const word=edge&&generators.get(edge.dataset.edge??edge.dataset.gen);
+      if(word)return word+'Edge';
+      if(el.closest('.axis'))return 'axisText';
+      if(el.matches('.cover'))return el.matches('.interval')?'intervalEdge':'latEdge';
+      if(el.closest('.class-ring'))return paint==='stroke'?'classRing':'classFill';
+      if(el.matches('.class-box'))return paint==='stroke'?'classLine':'classBg';
+      if(el.hasAttribute('data-class-fill')&&paint==='fill')return 'classFill';
+      const map=el.closest('.map-arrow');
+      if(map)return ({'ι':'iota','π':'pi','α':'alpha','β':'beta'}[map.dataset.map]||'map')+'Arrow';
+      const role=el.closest('[data-role]')?.dataset.role;
+      const part=({n:'ker',q:'quot',h:'comp',a:'retract',off:'muted'})[role];
+      if(el.localName==='text'&&!part&&svg.matches('svg.lattice')&&svg.querySelector('.map-arrow'))return 'endText';
+      if(el.localName==='text')return part?part+'Text':'labelText';
+      if(part&&el.localName==='line')return part+'Edge';
+      const ink=packageColors.get(rgb);
+      if(edge||el.matches('path,line,polyline,polygon')){
+        if(edges[ink])return ink[1].toLowerCase()+ink.slice(2)+'Edge';
+        if(ink==='eGray')return 'latEdge';
+        return 'graphEdge';
+      }
+      if(el.matches('.halo'))return 'halo';
+      const node=el.matches('circle,ellipse,.disc');
+      if(paint==='stroke')return node?'nodeRim':'boxRim';
+      if(node&&el.closest('.hot,.active,.selected'))return 'selectedFill';
+      if(node&&svg.dataset.fillKind)return svg.dataset.fillKind+'Fill';
+      if(node)return 'nodeFill';
+      if(el.closest('.node,.subnode')&&el.localName==='rect')return 'labelBg';
+      return 'boxFill';
+    }
+    function color(value,el,paint){
       if(!value||value==='none'||value==='transparent'||/^rgba\(.*?, 0\)$/.test(value))return 'none';
       const channels=value.match(/[\d.]+/g);
       const rgb=channels.slice(0,3).map(n=>Math.round(n*(value.startsWith('color(srgb')?255:1))).join(',');
-      if(va&&packageColors.has(rgb))return packageColors.get(rgb);
-      if(!palette.has(rgb))palette.set(rgb,'vaColor'+palette.size);
-      return palette.get(rgb);
+      const base=colorName(el,paint,rgb);
+      let id=base;
+      for(let i=2;palette.has(id)&&palette.get(id)!==rgb;i++)id=base+i;
+      palette.set(id,rgb);
+      return id;
     }
     function visit(el,m,opacity){
       if(el.matches('title,defs,.travel-copy'))return;
@@ -92,22 +145,26 @@ const DiagramTeX=(()=>{
       const xScale=Math.hypot(m.a,m.b),yScale=Math.hypot(m.c,m.d);
       const val=name=>Number(el.getAttribute(name)||0);
       const pt=(x,y)=>'('+fmt((m.a*x+m.c*y+m.e-box.x)*k)+','+fmt((m.b*x+m.d*y+m.f-box.y)*k)+')';
-      const fill=color(css.fill),stroke=color(css.stroke);
+      const fill=el.localName==='line'?'none':color(css.fill,el,'fill'),stroke=el.localName==='text'?'none':color(css.stroke,el,'stroke');
       if(el.localName==='text'){
         const size=parseFloat(css.fontSize);
         const width=el.hasAttribute('textLength')?el.getAttribute('textLength'):0;
         const fit=width?Math.min(1,width/Math.max(1,el.getComputedTextLength())):1;
-        const options=['anchor=base','inner sep=0pt','text='+fill,'xscale='+fmt(fit*xScale*size*k/10),'yscale='+fmt(yScale*size*k/10)];
+        const scale=el.closest('.axis')?'axisScale':'labelScale';
+        scales.add(scale);
+        const options=['scale=\\'+scale,'anchor=base','inner sep=0pt','text='+fill,'xscale='+fmt(fit*xScale*size*k/10),'yscale='+fmt(yScale*size*k/10)];
         body.push('\\node['+options.join(',')+'] at '+pt(val('x'),val('y'))+' {'+(va?packageMath(math(el)):math(el))+'};');
         return;
       }
       if(stroke==='none'&&fill==='none')return;
-      const opts=[va&&edges[stroke]||'draw='+stroke,'fill='+fill];
+      const opts=['draw='+stroke,'fill='+fill];
+      const style=va&&edges[packageColors.get(palette.get(stroke))];
+      if(style)opts.unshift(style);
       if(css.fillOpacity<1&&fill!=='none')opts.push('fill opacity='+css.fillOpacity);
       if(css.strokeOpacity<1&&stroke!=='none')opts.push('draw opacity='+css.strokeOpacity);
       if(opacity<1)opts.push('opacity='+fmt(opacity));
       if(stroke!=='none'){
-        opts.push('line width='+dim(parseFloat(css.strokeWidth)*xScale));
+        opts.push('line width='+lineWidth(el,stroke,dim(parseFloat(css.strokeWidth)*xScale)));
         if(css.strokeDasharray!=='none'&&!el.closest('.class-arrows')){
           const dash=css.strokeDasharray.split(/[, ]+/).map(parseFloat);
           opts.push('dash pattern=on '+dim(dash[0])+' off '+dim(dash[1]||dash[0]));
@@ -133,7 +190,13 @@ const DiagramTeX=(()=>{
       va?'% Requires visualalgebra.sty v0.2. Place it alongside this file.':'% Compile this file directly, or copy the tikzpicture into a document with tikz and amssymb.',
       '\\documentclass[tikz,border=4pt]{standalone}',va?'\\usepackage{visualalgebra}':'\\usepackage{amssymb}','\\begin{document}',
       '\\begin{tikzpicture}[x=1pt,y=-1pt,line join=round,line cap=round,font=\\normalsize]',
-      ...Array.from(palette,([rgb,id])=>'\\definecolor{'+id+'}{RGB}{'+rgb+'}'),
+      '% Colors',
+      ...Array.from(palette,([id,rgb])=>va&&packageColors.has(rgb)?
+        '\\colorlet{'+id+'}{'+packageColors.get(rgb)+'}':'\\definecolor{'+id+'}{RGB}{'+rgb+'}'),
+      '% Line widths and label sizes (1 = original size)',
+      ...Array.from(widths,([key,value])=>'\\def\\'+key+'{'+value+'}'),
+      ...Array.from(scales,key=>'\\def\\'+key+'{1}'),
+      '% Diagram',
       ...body,'\\end{tikzpicture}','\\end{document}',''].join('\n');
   }
   function save(file,name){

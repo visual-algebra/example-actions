@@ -10,6 +10,12 @@ const path=require('node:path'),{pathToFileURL}=require('node:url');
     await p.getByRole('button',{name:'View TikZ'}).click();
     const code=await p.locator('#tikz-view textarea').inputValue();
     assert.ok(code.startsWith('\\begin{tikzpicture}')&&code.endsWith('\\end{tikzpicture}'));
+    for(const name of ['latEdge','axisText','rEdge','fEdge','labelBg','labelText'])
+      assert.ok(code.includes('\\definecolor{'+name+'}'),name);
+    assert.ok(code.includes('fill=rEdge')&&code.includes('draw=rEdge'));
+    assert.doesNotMatch(code,/vaColor|line width=[0-9]/);
+    assert.ok(code.includes('\\def\\latWidth{0.332pt}')&&code.includes('line width=\\latWidth'));
+    assert.ok(code.includes('line width=\\edgeWidth')&&code.includes('scale=\\labelScale'));
     await p.getByRole('button',{name:'Copy TikZ'}).click();
     await p.getByText('Copied!',{exact:true}).waitFor({timeout:4000});
     const [dl]=await Promise.all([p.waitForEvent('download'),p.getByText('Download standalone .tex').click()]);
