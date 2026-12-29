@@ -2,9 +2,11 @@
 
 [Launch Group action explorer](https://visual-algebra.github.io/example-actions/) to explore actions on elements, subgroups, and cosets.
 
-Open [index.html](index.html) directly in a browser, or use the [single-file edition](dist/Group%20action%20explorer.html). Both work offline. Each home card has a featured action and two starter examples. **More** expands the rest of that action’s examples. Browse all 79 nonabelian groups from Small group explorer by family or order and select a group to open its subgroup lattice. Choose **Home** to return.
+Open [index.html](index.html) directly in a browser, or use the [single-file edition](dist/Group%20action%20explorer.html). Both work offline. Each home card has a featured action and two starter examples. **More** expands the rest of that action’s examples. Browse all 80 nonabelian groups from Small group explorer by family or order and select a group to open its subgroup lattice. Choose **Home** to return.
 
 ## Saving an animation
+
+The **Animations** section of a coset graph groups the playback controls. **Collapse Cayley graph**, **Cosets → conjugates**, and **Change representative** each open a player with a separate export. Change representative appears when the subgroup has distinct conjugates.
 
 **Animate** plays the indicated permutation. Choose a switchboard element to change it. In the export dialog, **Play preview** shows the recording before you choose a format. In an animation window, **Export** offers the full map in the current playback direction. After a switchboard move or a shoebox collection finishes, **Export** appears in the diagram that moved. Each comparison panel keeps its own recording. The download starts when you choose a format. Choose **MP4 video** for full HD playback or **Animated GIF** for a continuous loop. MP4 appears when the browser can encode H.264. The browser creates the file locally, including in the standalone edition.
 
@@ -70,7 +72,8 @@ The group models, typography and drawing coordinates are adapted from the compan
 
 - `actions.js` computes permutations, stabilizers, fixed sets, coset maps, normalizer quotients and shoebox partitions.
 - `draw.js` lays out the interactive SVGs. For coset diagrams, keep inner loops facing the open center when possible. Check the curves against neighboring arrows, nodes and loops in the shared routing code. The six loops in [Q₈ ⋊ C₂₇ acting on cosets of ⟨is⁹⟩](index.html#Q8rtC27/cosets/h15) illustrate this rule. `app.js` connects the panels and animations.
-- The 28 additional groups use the same Small Groups snapshot as Isomorphism Theorems. `node sync-layouts.cjs --check` compares `layouts.js` to the sibling Small Groups project. Run `node sync-layouts.cjs` to refresh it intentionally. The original 51 groups retain their existing action layouts.
+- The 29 additional groups use the same Small Groups snapshot as Isomorphism Theorems. `node sync-layouts.cjs --check` compares `layouts.js` to the sibling Small Groups project. Run `node sync-layouts.cjs` to refresh it intentionally. The original 51 groups retain their existing action layouts.
 - `node portable.cjs` rebuilds the standalone HTML file.
-- `node --test test/algebra.test.cjs` checks the groups and actions on both sides, including 1,188 representative coset actions per side.
+- `node --test test/algebra.test.cjs` checks the groups and actions on both sides, including 1,203 representative coset actions per side.
+- `node test/lattice-audit.cjs` checks the default subgroup action diagrams for the 29 added groups and Q₃₂ in both directions, sampling curves for label contacts and long overlaps.
 - `node test/browser.cjs` checks the source and single-file versions with Playwright and Chrome.

@@ -57,7 +57,7 @@ function plot(a,layout='auto'){
   assert(!/NaN|undefined|Infinity/.test(svg),G.key+' '+layout+' '+a.kind+' invalid SVG');
 }
 test('all nonabelian groups · left and right actions, fibers and symmetry groups',()=>{
-  assert.equal(A.entries.length,79);
+  assert.equal(A.entries.length,80);
   for(const side of ['right','left']){
     let count=0;
     for(const e of A.entries){
@@ -87,7 +87,7 @@ test('all nonabelian groups · left and right actions, fibers and symmetry group
         for(const [i] of h.conjugates.entries())checkMap(A.connection(a,'representative',i));
       }
     }
-    assert.equal(count,1188);
+    assert.equal(count,1203);
   }
 });
 test('book and slide examples',()=>{
@@ -228,7 +228,7 @@ test('reflection coset stabilizers sit outside the circle, including unevenly sp
 test('added groups preserve Small Groups sites, labels, paths and lattice dimensions',()=>{
   const source=require('../layouts');
   const added=A.entries.filter(e=>A.group(e.key).reference);
-  assert.equal(added.length,28);
+  assert.equal(added.length,29);
   for(const {key} of added)for(const side of ['right','left']){
     const G=A.group(key,side),d=diagrams(G);
     const s={G,d,gens:G.graphGens||G.gens,layout:'auto',notation:G.defaultNotation,hidden:[],

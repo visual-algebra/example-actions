@@ -72,7 +72,7 @@ function create(key,kind='subgroups',id){
   const s={G,d,kind,H,gens:key==='D3xC4'?[6,3,5]:(G.graphGens||G.gens).slice(),hidden:[],notation:G.defaultNotation,loops:true,inclusions:true,
     types:['A4xC3','S5','A5xC2','2I','A5','GL23','C7rtC6'].includes(key),normal:false,pickerClasses:true,ordering:key==='D5'?'red':fold?'blue':'auto',
     stabs:false,members:false,layout:initialLayout(kind),classLines:true,permutation:null,boxes:false,orders:false,
-    pin:null,focus:-1,latticeZoom:G.subgroups.length>=(G.reference?36:90),lattice:false,cycle:false,proof:false};
+    pin:null,focus:-1,latticeZoom:key!=='Q64'&&G.subgroups.length>=(G.reference?36:90),lattice:false,cycle:false,proof:false};
   s.word=x=>d.word(x,s.notation);s.name=h=>d.name(h,s);s.point=i=>Draw.label(s,i);
   return s;
 }
@@ -263,8 +263,8 @@ function panel(s,k){
   const visible=s.gens.filter(g=>!s.hidden.includes(g));
   const candidates=visible.length?visible:s.gens;
   const initial=s.permutation??s.pin?.g??candidates.find(g=>p.ids.some(i=>view.a.perms[g][i]!==i))??candidates[0];
-  const playback='<div class="row playback push">'+btn('animate','▶ Animate '+m(s.word(initial)),'choose','data-initial="'+initial+'" title="Play this permutation here. Choose another element on the switchboard."')+'</div>';
-  const title='<div class="row heading"><h2>'+caption+'</h2>'+m(formula(s))+playback+btn('expand',expand,'icon-btn','aria-label="Enlarge action graph"')+'</div>';
+  const playback='<div class="row playback">'+btn('animate','▶ Animate '+m(s.word(initial)),'choose','data-initial="'+initial+'" title="Play this permutation here. Choose another element on the switchboard."')+'</div>';
+  const title='<div class="row heading"><h2>'+caption+'</h2>'+m(formula(s))+(cos?'':playback)+btn('expand',expand,'icon-btn push','aria-label="Enlarge action graph"')+'</div>';
   const tools='<div class="row options"><div class="keys">'+graphKeys(s)+'</div><div>'+layout+ordering+orbit+btn('display',settings+' Display','choose')+'</div></div>';
   const captionLine='<div class="caption" aria-live="polite"></div>';
   const graph='<section class="sheet graph">'+title+tools+
@@ -273,7 +273,7 @@ function panel(s,k){
     (cos?'':captionLine)+
     (cos&&!cover?'<div class="quick-sym"><span>Aut<sub>'+m('G')+'</sub> ≅ '+m(a.aut.type)+'</span>'+
        choose('symmetry','Play a symmetry',opt('','Play a symmetry…','')+join(a.aut.blue,(v,i)=>opt(i,'H ↦ '+s.d.plain(s.point(v))+' · order '+Actions.cycles(a.aut.symmetries[i])[0].length,-1)))+'</div>':'')+
-    (cos&&s.members?'<div class="member-list">'+join(a.points,i=>'<button data-p="'+i+'">'+m(s.point(i)+' = '+s.d.set(a.cos.sets[i],s))+'</button>')+'</div>':'')+connections(s)+'</section>';
+    (cos&&s.members?'<div class="member-list">'+join(a.points,i=>'<button data-p="'+i+'">'+m(s.point(i)+' = '+s.d.set(a.cos.sets[i],s))+'</button>')+'</div>':'')+connections(s,playback)+'</section>';
   const board='<section class="sheet switchboard"><div class="row"><h2>Group switchboard</h2>'+btn('cycle','Cycles','choose push',on(s.cycle))+'</div>'+
     switchboard(s)+'<div class="readout">Hover to see fixed points. Click to play a permutation.</div></section>';
   const picker=cos||s.lattice?lattice(s):'';
@@ -292,11 +292,17 @@ function lattice(s){
    canvas(s,Draw.lattice(s,true),true)+
    (k?'<div class="interval-key">'+picker+btn('pickerClasses','Conjugacy classes','choose',on(s.pickerClasses)+' title="Outline conjugate subgroups. They give isomorphic coset actions."')+'<span class="dot teal"></span>'+m('H')+(k.N===H?' = '+m('N_G(H)'):'<span class="dot blue"></span>'+m('H < K ≤ N_G(H)'))+'<span class="push">'+m('N_G(H) = '+s.name(k.N))+'</span></div>':'')+'</section>';
 }
-function connections(s){
+function connections(s,playback){
   const {a,kind}=s;
-  const buttons=a.cos?btn('map:collapse','▷ Collapse Cayley graph','primary')+btn('map:conjugates','Cosets → conjugates','choose')+
-    (s.H.conjugates.length>1?btn('conjugate','Change representative','quiet'):''):
-    kind==='multiply'?btn('kind:cosets','Choose a subgroup to collapse','primary'):
+  if(a.cos){
+    const launch=(cmd,label)=>btn(cmd,'▶ '+label,'choose','aria-haspopup="dialog"');
+    return '<section class="coset-movies" aria-label="Coset animations"><h3>Animations</h3>'+
+      '<div class="movie-buttons">'+launch('map:collapse','Collapse Cayley graph')+playback+
+      launch('map:conjugates','Cosets → conjugates')+
+      (s.H.conjugates.length>1?launch('conjugate','Change representative'):'')+'</div>'+
+      '<p>Each player has its own Export button. Animate plays here and offers Export after playback.</p></section>';
+  }
+  const buttons=kind==='multiply'?btn('kind:cosets','Choose a subgroup to collapse','primary'):
     btn('map:orbit','View orbit as cosets','choose')+(kind==='elements'?btn('map:generated',m('x ↦ ⟨x⟩'),'choose'):'')+
     btn('boxes',s.boxes?'Hide shoeboxes':'Show shoeboxes','choose',on(s.boxes));
   return '<div class="row connections">'+buttons+'</div>';
@@ -503,6 +509,7 @@ function play(s,perm,tag,g,explicit=false){
     trip.onfinish=()=>copy.remove();
   });
   const playback=s.el.querySelector('.graph .playback');
+  playback.dataset.exportLabel=g==null?'Export σ':'Export '+s.d.plain(s.word(g));
   if(!animated)AnimationExport.clear(playback);
   else AnimationExport.watch(playback,
     (g==null?'Symmetry':'Permutation by '+s.d.plain(s.word(g)))+' · '+s.d.plain(s.G.type)+' · '+names[s.kind],
@@ -729,7 +736,9 @@ function mapView(s,mode,i){
     if(mode==='conjugates')s.focus=target.orbits.findIndex(o=>o.includes(image[0])&&o.length===image.length);
     render();
   };
-  AnimationExport.bind(dialog.querySelector('.controls'),()=>{
+  const controls=dialog.querySelector('.controls');
+  controls.dataset.exportLabel='Export '+({collapse:'collapse',conjugates:'conjugation map',representative:'change of representative',orbit:'orbit map',generated:'subgroup map'})[mode];
+  AnimationExport.bind(controls,()=>{
     const original=range.value,playing=!!frame,back=direction<0;
     stop();
     return {name:text[0]+(back?' · Reverse':''),duration:3400,
@@ -737,7 +746,7 @@ function mapView(s,mode,i){
       restore(){range.value=original;draw();if(playing&&dialog.open)start()}};
   });
   cancelMotion=stop;draw();
-  if(mode!=='collapse'&&mode!=='conjugates'&&!matchMedia('(prefers-reduced-motion: reduce)').matches)start();
+  if(mode!=='collapse'&&mode!=='conjugates'&&mode!=='representative'&&!matchMedia('(prefers-reduced-motion: reduce)').matches)start();
 }
 function setKind(s,kind,h){
   Object.assign(s,{kind,H:h||s.H,focus:-1,layout:initialLayout(kind),permutation:null,pin:null,boxes:false,proof:false,members:false});

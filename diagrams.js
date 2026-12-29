@@ -129,7 +129,7 @@ function diagramsFor(A) {
     const plan=bookLayout({...s,gens:s.gens?.map(x=>sites[x])});
     return {...plan,pts:sites.map(x=>plan.pts[x]),...(plan.sites?{sites:plan.sites.map(x=>sites[x])}:{})};
   }
-  const dicyclic=!!A.dic||['Q16','Q32','Dic10','Dic12','Dic14'].includes(A.key);
+  const dicyclic=!!A.dic||['Q16','Q32','Q64','Dic10','Dic12','Dic14'].includes(A.key);
   function bookLayout(s) {
     if(dicyclic){
       if(s.layout==='octagon'){

@@ -458,3 +458,12 @@ h1 .app-home:hover,h1 .app-home:focus-visible{text-decoration:underline;text-dec
 
 .class-arrows:has(.trace) [data-edge]:not(.trace){opacity:.13}
 .class-word.trace text{fill:var(--forest);text-decoration:underline}
+
+.coset-movies{padding:12px 16px;border-top:1px solid var(--line);container-type:inline-size}
+.coset-movies h3{font-size:15px;margin:0 0 9px}
+.coset-movies p{font-size:12px;color:var(--soft);margin:9px 0 0}
+.movie-buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.movie-buttons .playback{gap:5px}
+.movie-buttons .choose{flex:1;text-align:left;min-height:38px;padding:8px 12px}
+.movie-buttons .playback [data-clip]{max-width:100%;white-space:normal!important;overflow-wrap:anywhere}
+@container (max-width:490px){.movie-buttons{grid-template-columns:1fr}}

@@ -8,6 +8,7 @@ const AnimationExport=(()=>{
   const sources=new WeakMap();
   function bind(el,provider){
     el.insertAdjacentHTML('beforeend',button);
+    if(el.dataset.exportLabel)el.lastElementChild.lastChild.textContent=el.dataset.exportLabel;
     sources.set(el.lastElementChild,provider);
   }
   const xml=new XMLSerializer();

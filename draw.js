@@ -333,9 +333,11 @@ const Draw=(()=>{
   }
   // The element positions stay fixed when a different permutation is selected.
   function classPlan(s,a){
-    const grid=classGrid(s.G),pts=[],rx=[],ry=[];
+    const source=classGrid(s.G);
+    const grid=s.G.key==='Q32'?source[0].map((_,i)=>source.map(row=>row[i])):source;
+    const pts=[],rx=[],ry=[];
     const orbits=s.focus<0?a.orbits:[a.orbits[s.focus]],ids=orbits.flat();
-    const cell=Math.max(110,Math.ceil(Math.max(...ids.map(i=>em(s.word(i))))*26)+62);
+    const cell=Math.max(s.G.key==='Q32'?194:s.G.key==='Q64'?270:110,Math.ceil(Math.max(...ids.map(i=>em(s.word(i))))*26)+62);
     const row=s.stabs?134:108;
     grid.forEach((line,y)=>line.forEach((i,x)=>{pts[i]=[x*cell,y*row]}));
     let back='',front='';
@@ -370,7 +372,8 @@ const Draw=(()=>{
         const loops=gens.filter(k=>a.perms[k][i]===i),index=loops.indexOf(g);
         // A single loop above a word, or a pair flanking it as in the book.
         const vertical=gens.some(k=>a.perms[k][i]!==i&&pts[a.perms[k][i]][0]===x);
-        if(loops.length===2||vertical&&loops.length===1){
+        const topOfColumn=['Q32','Q64'].includes(s.G.key)&&y===0;
+        if(loops.length===2||vertical&&loops.length===1&&!topOfColumn){
           const sign=index?1:-1,l=x+sign*(rx[i]+1);
           points=[[l,y-6],[l+sign*29,y-27],[l+sign*29,y+27],[l,y+6]];
         }else{
@@ -397,7 +400,10 @@ const Draw=(()=>{
             const end=u-(sign<0&&loopAt(j)?Math.sign(dx)*19:0);
             points=[[start,y+sign*15],[start+dx*.12,y+lift],[end-dx*.12,y+lift],[end,v+sign*15]];
           }else{
-            const lift=sign*(p.cell/2-6);
+            const between=p.ids.filter(k=>pts[k][0]===x&&(pts[k][1]-y)*(pts[k][1]-v)<0);
+            const clearance=Math.max(...between.map(k=>rx[k]),rx[i],rx[j]);
+            const nested=['Q32','Q64'].includes(s.G.key);
+            const lift=sign*(nested?Math.min(p.cell*.62,clearance+6+span*10):Math.min(p.cell/2-6,clearance+13+span*2));
             points=[[x+sign*rx[i],y],[x+lift,y+dy*.08],[u+lift,v-dy*.08],[u+sign*rx[j],v]];
           }
         }else if(horizontal){
@@ -428,8 +434,12 @@ const Draw=(()=>{
   function plan(s,a=s.a,ids=null){
     const {d,G}=s;
     if(a.kind==='elements'&&s.layout==='classes'&&!ids)return classPlan(s,a);
-    if(a.kind==='subgroups'&&!ids&&s.focus<0&&s.layout!=='orbits')return lattice(s);
-    if(G.reference&&(a.kind==='multiply'||a.cos&&a.H.id==='e'))return referencePlan(s,a,false);
+    if(a.kind==='subgroups'&&!ids&&s.focus<0&&s.layout!=='orbits'){
+      const p=lattice(s);
+      if(p.reference)spaceRanks(s,a,p);
+      return p;
+    }
+    if(G.reference&&s.layout!=='octagon'&&(a.kind==='multiply'||a.cos&&a.H.id==='e'))return referencePlan(s,a,false);
     if(G.reference&&a.kind==='elements'&&s.layout==='cayley'&&s.focus<0&&!ids){
       const p=referencePlan(s,a,false);
       // Keep the source's curved routes as a faint guide behind conjugation arrows.
@@ -567,6 +577,47 @@ const Draw=(()=>{
   // Draw the action within each order level as arcs on two sides of a
   // line. Interleaved intervals cross on the same side. Nested intervals
   // need successively higher arches, even when they share one endpoint.
+  // Preserve the imported horizontal coordinates and type sizes. Give each
+  // order level enough vertical space for the curves above and below it.
+  function spaceRanks(s,a,p){
+    const levels=new Map(),scale=p.maxSize/26;
+    const arches=latticeArcs(s,a,p,s.gens);
+    for(const i of p.ids){
+      const y=p.pts[i][1];
+      if(!levels.has(y))levels.set(y,{y,above:0,below:0});
+      const level=levels.get(y);
+      const fixed=s.gens.filter(g=>a.perms[g][i]===i);
+      for(const side of [-1,1]){
+        const key=side<0?'above':'below';
+        let extra=0;
+        for(const g of fixed){
+          const path=latticeLoop(s,a,p,i,g,fixed);
+          extra=Math.max(extra,...path.map(q=>side*(q[1]-y)-p.ry[i]));
+        }
+        for(const g of s.gens){
+          const arch=arches.get(i+':'+g);
+          if(arch?.side===side)extra=Math.max(extra,arch.height+4);
+        }
+        level[key]=Math.max(level[key],p.ry[i]+extra);
+      }
+    }
+    const rows=[...levels.values()].sort((a,b)=>a.y-b.y);
+    let shift=0;
+    for(const [i,row] of rows.entries()){
+      const prev=rows[i-1];
+      if(prev)shift+=Math.max(0,prev.below+row.above+10*scale-(row.y-prev.y));
+      row.shift=shift;
+    }
+    if(!shift)return;
+    const move=t=>+t+rows.reduce((a,b)=>Math.abs(a.y-t)<Math.abs(b.y-t)?a:b).shift;
+    p.box[3]+=shift;
+    p.front=p.front.replace(/transform="translate\(([^,]+),([^)]+)\)"/g,(_,x,y)=>'transform="translate('+x+','+move(y)+')"');
+    p.back=p.back.replace(/<line [^>]+data-bottom="([^"]+)" data-top="([^"]+)"\/>/g,(line,lo,hi)=>{
+      const dy=id=>levels.get(p.pts[s.G.subgroups.indexOf(s.G.byId[id])][1]).shift;
+      return line.replace(/y([12])="([^"]+)"/g,(_,n,y)=>'y'+n+'="'+(+y+dy(n==='1'?lo:hi))+'"');
+    }).replace(/ y="([^"]+)"/g,(_,y)=>' y="'+move(y)+'"');
+    for(const q of p.pts)q[1]=move(q[1]);
+  }
   function latticeArcs(s,a,p,gens){
     const {pts,rx}=p,arches=new Map(),jobs=[];
     for(const i of p.ids)for(const [color,g] of gens.entries()){
@@ -578,7 +629,8 @@ const Draw=(()=>{
     }
     const scale=p.maxSize/26;
     jobs.sort((a,b)=>a.span-b.span||a.color-b.color||a.l-b.l);
-    const placed=[];
+    const compact=p.reference||s.G.key==='Q32';
+    const placed=[],tracks=new Map();
     for(const e of jobs){
       const {i,j,g,two,y,l,r,span}=e;
       const peers=jobs.filter(b=>b.y===y&&b.l===l&&b.r===r);
@@ -586,7 +638,7 @@ const Draw=(()=>{
       const dir=Math.sign(pts[j][0]-pts[i][0]);
       const key=i+':'+g;
       const room=r-l-rx[i]-rx[j];
-      if(span===1&&e===across&&(peers.length===1||peers.some(b=>!b.two))&&room>7){
+      if(span===1&&((compact&&peers.length===1&&room>15*scale)||(e===across&&(peers.length===1||peers.some(b=>!b.two))&&room>7))){
         arches.set(key,0);
         continue;
       }
@@ -597,19 +649,64 @@ const Draw=(()=>{
         const prefer=span===1||span===2&&e.color===0&&a.stab[i]===a.stab[j]?-1:1;
         const cost=crossings*10+inside.length*.45+(prefer===side?0:1)+
           (inside.some(b=>b.span===span)?12:0);
-        const height=Math.max((span===1?two?14:25:38)*scale,...inside.map(b=>b.height+16*scale));
+        let height=Math.max((span===1?two?14:25:38)*scale,...inside.map(b=>b.height+16*scale));
+        if(compact){
+          const loops=side<0&&s.loops&&p.ids.some(k=>pts[k][1]===y&&l<pts[k][0]&&pts[k][0]<r&&gens.some(h=>a.perms[h][k]===k));
+          height=Math.max((span===1?14:loops?46:17)*scale,...inside.map(b=>b.height+14*scale));
+          while(neighbors.some(b=>Math.abs(b.height-height)<10*scale))height+=13*scale;
+        }
         return {cost,height,side};
       });
       const best=sides.sort((a,b)=>a.cost-b.cost)[0];
       placed.push({...e,...best});
       const anchor=k=>{
-        const shared=placed.some(b=>b.side===best.side&&b.span<span&&(b.i===k||b.j===k));
+        const shared=placed.filter(b=>b!==placed.at(-1)&&b.side===best.side&&(b.i===k||b.j===k)&&
+          (b.l===l||b.r===r)).length;
         const loop=best.side<0&&s.loops&&gens.some(g=>a.perms[g][k]===k);
+        if(p.reference)return rx[k]*(loop ? .84:Math.max(.08,.67-shared*.29));
         return loop?rx[k]*.78:shared?0:rx[k]*.4;
       };
-      arches.set(key,{...best,span,dir,start:anchor(i),end:anchor(j)});
+      const arch={...best,span,dir,start:anchor(i),end:anchor(j)};
+      if(p.reference){
+        // Penalize prolonged contact, not just intersections. Sample the
+        // actual cubic at regular horizontal intervals in each rank.
+        const id=y+':'+best.side;
+        if(!tracks.has(id))tracks.set(id,new Map());
+        const track=tracks.get(id);
+        let chosen,low=Infinity;
+        for(const rise of [0,12,25,42,60])for(const tangent of [.55,.08,1.25,0,2,.9]){
+          const shape={...arch,height:best.height+rise*scale,tangent};
+          const curve=archCurve(p,i,j,shape);
+          const steps=Math.ceil((r-l)/5);
+          const profile=[];
+          let cost=rise*.16+Math.abs(tangent-.55);
+          for(let n=0;n<=steps;n++){
+            const t=n/steps,u=1-t;
+            const val=k=>u*u*u*curve[0][k]+3*u*u*t*curve[1][k]+3*u*t*t*curve[2][k]+t*t*t*curve[3][k];
+            const bin=Math.round(val(0)/6),z=val(1);
+            for(const prev of track.get(bin)||[])cost+=Math.max(0,1-Math.abs(z-prev)/(6*scale));
+            profile.push([bin,z]);
+            if(cost>=low)break;
+          }
+          if(cost<low){low=cost;chosen={shape,profile}}
+          if(!low)break;
+        }
+        Object.assign(arch,chosen.shape);
+        for(const [bin,z] of chosen.profile){
+          if(!track.has(bin))track.set(bin,[]);
+          track.get(bin).push(z);
+        }
+      }
+      arches.set(key,arch);
     }
     return arches;
+  }
+  function archCurve(p,i,j,arch){
+    const {pts,ry}=p,[x,y]=pts[i],[u,v]=pts[j];
+    const {height,side,dir}=arch;
+    const base=y+side*(ry[i]+2),apex=y+side*(Math.max(ry[i],ry[j])+2+height*4/3);
+    const delta=p.reference?Math.sign(u-x)*Math.min(Math.abs(u-x)*.16,height*arch.tangent):(u-x)*.22;
+    return [[x+dir*arch.start,base],[x+delta,apex],[u-delta,apex],[u-dir*arch.end,v+side*(ry[j]+2)]];
   }
   function latticeLoop(s,a,p,i,g,peers){
     const [x,y]=p.pts[i],w=p.rx[i],h=p.ry[i],scale=p.maxSize/26;
@@ -620,7 +717,7 @@ const Draw=(()=>{
     const vertical=(key==='D4'&&i===2)||(key.startsWith('SA')&&normal&&
       p.pts.some(([u,v])=>v===y&&u<x)&&p.pts.some(([u,v])=>v===y&&u>x));
     if(normal&&s.gens.length===2&&!vertical&&(key==='A4'||free>27*scale)){
-      const base=x+side*(w+(key==='A4'?4:2));
+      const base=x+side*(w+(p.reference?Math.max(5,w*.13):key==='A4'?4:2));
       const width=Math.min(51*scale,(free-6)/.75);
       const outer=base+side*width;
       return [[base,y-7*scale],[outer,y-37*scale],[outer,y+37*scale],[base,y+7*scale]];
@@ -746,11 +843,8 @@ const Draw=(()=>{
       const arch=arches?.get(i+':'+g);
       if(i===j&&p.lattice){
         points=latticeLoop(s,a,p,i,g,peers);
-      }else if(arch?.span>1){
-        const {height,side,dir}=arch;
-        const base=y+side*(ry[i]+2),apex=base+side*height*4/3;
-        const delta=(u-x)*.22;
-        points=[[x+dir*arch.start,base],[x+delta,apex],[u-delta,apex],[u-dir*arch.end,base]];
+      }else if(arch&&(arch.span>1||p.reference)){
+        points=archCurve(p,i,j,arch);
       }else if(i===j){
         const spacing=p.outward?.[i]==null?Math.min(1.92,2*Math.PI/peers.length):Math.min(1.55,3.2/(peers.length-1));
         const theta=(p.loopAngles?.[i]??p.outward?.[i]??-Math.PI/2)+lane*spacing;
