@@ -18,7 +18,10 @@ const choose=(key,title,body)=>'<select aria-label="'+title+'" data-change="'+ke
 const icon=path=>'<svg class="icon" width="17" height="17" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+path+'"/></svg>';
 const down=icon('M6 9l6 6 6-6'), expand=icon('M9 4H4v5M15 4h5v5M4 15v5h5M20 15v5h-5');
 const settings=icon('M3 6h4m4 0h10M3 12h10m4 0h4M3 18h4m4 0h10M7 4v4h4V4zM13 10v4h4v-4zM7 16v4h4v-4z');
-const compare=icon('M2 4h8v16H2zM14 4h8v16h-8z');
+const actionNames={
+  multiply:'Elements (multiplication)',elements:'Elements (conjugation)',
+  subgroups:'Subgroups (conjugation)',cosets:'Cosets (multiplication)'
+};
 const names={multiply:'Multiplication',elements:'Conjugation',subgroups:'Subgroups',cosets:'Cosets'};
 const m=diagramsFor(Algebra).math;
 const examples=[
@@ -31,30 +34,58 @@ const examples=[
  ['D4/subgroups+Q8/subgroups','D_4 and Q_8','Compare the two kernels'],
  ['S4xC2/cosets/h23','Full cube symmetry group · S_4 × C_2','Act on the six faces of a cube'],
  ['Q16/subgroups+C9rtC3/subgroups','Beyond the center','Find elements that normalize every subgroup'],
- ['D3/multiply+D3/cosets/f','From six vertices to three in D_3','Compare the Cayley graph with the action on cosets']
+ ['D3/multiply+D3/cosets/f','From six vertices to three in D_3','Compare the Cayley graph with the action on cosets'],
+ ['Q8/multiply','Multiplying in Q_8','Trace the two red 4-cycles, then try the blue ones'],
+ ['D4/multiply','Rotations and reflections in D_4','Watch a reflection exchange the two rings'],
+ ['D3/multiply','Multiplying in D_3','Find the button that fixes all six vertices'],
+ ['Dic12/multiply','Four spokes in Dic_12','Switch the graph layout to Blue 4-cycles'],
+ ['Dic6/elements','Conjugacy classes of Dic_6','Find two singletons, two pairs and two triples'],
+ ['Q8/elements','Conjugacy classes of Q_8','Which two elements commute with every quaternion?'],
+ ['A4/elements','The 3-cycles of A_4','Can conjugation send a 3-cycle to its inverse?'],
+ ['D7/subgroups','Reflections in D_7','Try Untangle red and follow the seven subgroups'],
+ ['Q8/subgroups','Subgroups of Q_8','Why does every button fix the entire lattice?'],
+ ['D3/cosets/f','D_3 on three cosets','Collapse six vertices onto a triangle'],
+ ['A5/multiply','Multiplying in A_5','Trace a blue triangle on the truncated dodecahedron'],
+ ['A5/elements','The 5-cycles of A_5','Find the two conjugacy classes of size twelve'],
+ ['W4/subgroups','Subgroups of C_4 ≀ C_2','Count the twelve subgroups fixed by every conjugation'],
+ ['A5/cosets/h1','A_5 on five cosets','Find the five copies of A_4 in the lattice'],
+ ['Dic6/elements+D6/elements','Dic_6 and D_6','Compare the conjugacy classes and the orders of the blue generators']
 ];
+const cards={
+  multiply:{ids:[10,11,12,13,20],question:'Where does multiplying by the same element four times take you in Q_8?'},
+  elements:{ids:[14,15,1,16,21],question:'How do the twelve elements of Dic_6 split into conjugacy classes?'},
+  subgroups:{ids:[0,17,2,18,22],question:'Which subgroups of A_4 stay put as the others move?'},
+  cosets:{ids:[3,4,7,19,23],question:'How does D_6 act on the six cosets of a reflection subgroup?'}
+};
+const comparisons=examples.flatMap(([path],i)=>path.includes('+')?[i]:[]);
 let panels=[],side='right',linked=true,active=0,dialog=$('#dialog'),cancelMotion=()=>{},byOrder=false;
+const initialLayout=kind=>kind==='elements'?'classes':'auto';
 function create(key,kind='subgroups',id){
   const G=Actions.group(key,side),d=diagramsFor(G);
   const H=(Object.hasOwn(G.byId,id)&&G.byId[id])||G.byId[({D6:'f',S4xC2:'h23',A4:'h6',S4:'h20',D3xC4:'h18'})[key]]||
+    (G.reference&&G.subgroups.find(h=>!h.normal&&h.index>=4))||
     G.subgroups.find(h=>!h.normal&&h.members.length===2)||G.subgroups.find(h=>!h.normal)||G.byId.rot;
   // A single row of conjugates can be folded without disturbing the
   // branches of the lattice. Keep the familiar red tour for the pentagon.
   const moving=G.subgroups.filter(h=>h.rep===h.id&&!h.normal);
   const fold=(/^D\d+$/.test(key)||d.dicyclic)&&moving.length===1&&moving[0].conjugates.length>=5;
-  const s={G,d,kind,H,gens:key==='D3xC4'?[6,3,5]:G.gens.slice(),hidden:[],notation:G.defaultNotation,loops:true,inclusions:true,
-    types:false,normal:false,pickerClasses:true,ordering:key==='D5'?'red':fold?'blue':'auto',
-    stabs:false,members:false,layout:'auto',boxes:false,orders:false,
-    pin:null,focus:-1,zoom:1,lattice:false,cycle:false,proof:false};
+  const s={G,d,kind,H,gens:key==='D3xC4'?[6,3,5]:(G.graphGens||G.gens).slice(),hidden:[],notation:G.defaultNotation,loops:true,inclusions:true,
+    types:['A4xC3','S5','A5xC2','2I','A5','GL23','C7rtC6'].includes(key),normal:false,pickerClasses:true,ordering:key==='D5'?'red':fold?'blue':'auto',
+    stabs:false,members:false,layout:initialLayout(kind),classLines:true,permutation:null,boxes:false,orders:false,
+    pin:null,focus:-1,latticeZoom:G.subgroups.length>=(G.reference?36:90),lattice:false,cycle:false,proof:false};
   s.word=x=>d.word(x,s.notation);s.name=h=>d.name(h,s);s.point=i=>Draw.label(s,i);
   return s;
 }
-// The catalogue and a starter can link to the same group.
-let selectedExample;
+// Preserve the route into an action even when a group and an example share a URL.
+function navigate(path,section,example=false){
+  history.pushState({section,example:example?path:null},'','#'+path+sideSuffix());
+  loadPage();
+}
 document.addEventListener('click',event=>{
-  const link=event.target.closest('a.starter');
-  if(link&&!event.metaKey&&!event.ctrlKey&&!event.shiftKey&&!event.altKey)
-    selectedExample=link.hash.slice(1).replace(/\/left$/,'');
+  const link=event.target.closest('.home a[data-section]');
+  if(!link||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+  event.preventDefault();
+  navigate(link.hash.slice(1).replace(/\/left$/,''),link.dataset.section,link.dataset.section==='examples');
 });
 function loadPage(){
   const bits=location.hash.slice(1).split('/');
@@ -62,8 +93,7 @@ function loadPage(){
   if(dialog.open)dialog.close();
   window.scrollTo(0,0);
   const key=bits.join('/');
-  if(selectedExample===key)history.replaceState({example:key},'');
-  selectedExample=null;
+  active=0;
   const ex=history.state?.example===key && examples.find(([path])=>path===key);
   showExample(ex && exampleTitle(ex[1]),ex?.[2]);
   if(!bits[0]||bits[0]==='home')return home();
@@ -72,7 +102,7 @@ function loadPage(){
     if(!Actions.entries.some(e=>e.key===key))return create('A4');
     return create(key,Object.hasOwn(names,k)?k:'subgroups',/^[a-z0-9]+$/i.test(id||'')?id:null);
   });
-  active=0;render();
+  render();
 }
 // Balance orbit panels again when resizing or entering comparison mode.
 // Keep the underlying coset nodes intact during collection and restoration.
@@ -93,26 +123,50 @@ const shoeboxLayout=new ResizeObserver(entries=>{
     }
   }
 });
+// Keep each family of normal forms together, even when it needs several rows.
+const boardLayout=new ResizeObserver(entries=>{
+  for(const {target,contentRect} of entries){
+    const labels=[...target.querySelectorAll('.math')];
+    const width=Math.max(39,...labels.map(label=>Math.ceil(label.getBoundingClientRect().width)+10));
+    const capacity=Math.max(1,Math.floor((contentRect.width+5)/(width+5)));
+    const block=+target.dataset.block;
+    const cols=Math.ceil(block/Math.ceil(block/capacity));
+    const divisor=Array.from({length:cols},(_,i)=>cols-i).find(n=>block%n===0);
+    target.style.setProperty('--cols',divisor>=cols*.65?divisor:cols);
+  }
+});
+function switchboard(s){
+  const {G}=s;
+  const block=({A4:4,S4:4,S4xC2:4,A4xC2:4,SL23:4,A4xC3:4,C9rt4C9:9,C7rtC9:7,
+    C7rtC6:7,V4rtC9:4,V4rtC27:4,C5rtC8:5,C5rtC16:5,A5:5,S5:5,A5xC2:5})[G.key]||
+    (G.size===2*G.n&&Number.isInteger(G.n)&&G.n<=16?G.n:
+      [8,6,5,4,3].find(n=>G.size%n===0)||G.size);
+  return '<div class="buttons" data-block="'+block+'">'+join(G.elements,g=>
+    '<button class="g'+(g%block?'':' row-start')+'" '+(s.layout==='classes'?on(s.permutation===g):'')+' data-g="'+g+'" title="Play '+s.d.plain(s.word(g))+' · Order '+G.order(g)+'">'+m(s.word(g))+'</button>')+'</div>';
+}
 function render(){
-  shoeboxLayout.disconnect();
+  shoeboxLayout.disconnect();boardLayout.disconnect();
   const pair=panels.length>1;
   const linkable=pair&&panels[0].G.key===panels[1].G.key;
-  $('.app-home').href='#home'+sideSuffix();
-  $('#tools').innerHTML='<a class="quiet" href="#home'+sideSuffix()+'">'+icon('M3 10l9-8 9 8v11h-6v-8H9v8H3z')+' Home</a>'+btn('examples','Examples '+down,'quiet')+btn('side',side==='right'?'Right action '+down:'Left action '+down,'convention','aria-haspopup="dialog" title="How left and right actions work"')+
-   (pair?(linkable?btn('link',linked?'Linked':'Link buttons','choose',on(linked)+' title="Synchronize buttons for matching groups"'):'')+btn('single','Close comparison','choose'):btn('compare',compare+' Compare actions','choose'))+btn('help','?','choose help','aria-label="Help"');
+  const controls=pair?'<div class="row comparison-tools">'+
+    (linkable?btn('link',linked?'Linked':'Link buttons','choose',on(linked)+' title="Synchronize buttons for matching groups"'):'')+
+    btn('single','Close comparison','choose')+'</div>':'';
+  $('#comparison-tools').innerHTML=controls;
   $('#panels').className=pair?'pair':'';
   $('#panels').innerHTML=join(panels,(s,k)=>'<article data-panel="'+k+'">'+panel(s,k)+'</article>');
   const hash=panels.map(s=>s.G.key+'/'+s.kind+(s.kind==='cosets'?'/'+s.H.id:'')).join('+')+(side==='left'?'/left':'');
   if(location.hash!=='#'+hash){
     const keep=history.state?.example===hash.replace(/\/left$/,'');
     if(!keep)showExample();
-    history.replaceState(keep?history.state:null,'','#'+hash);
+    history.replaceState(keep?history.state:{section:history.state?.section==='groups'?'groups':'actions'},'','#'+hash);
   }
+  navigation();
   panels.forEach((s,k)=>{
     s.el=$('[data-panel="'+k+'"]');
     highlight(s,s.pin);
+    boardLayout.observe(s.el.querySelector('.switchboard .buttons'));
     if(s.boxes)shoeboxLayout.observe(s.el.querySelector('.shoebox'));
-    s.el.querySelectorAll('.pan-lattice').forEach(box=>centerLattice(box,s,s.H));
+    s.el.querySelectorAll('.pan-lattice:not(.fit)').forEach(box=>centerLattice(box,s,s.H));
   });
 }
 function centerLattice(box,s,h){
@@ -122,11 +176,14 @@ function centerLattice(box,s,h){
 }
 function canvas(s,p,picker=false){
   const svg=Draw.figure(s,p,picker);
-  if(!p.lattice||s.G.subgroups.length<90)return '<div class="canvas">'+svg+'</div>';
-  const jump=choose('locate','Find a subgroup',opt('','Find a subgroup…','')+
-    join(s.G.subgroups,h=>opt(h.id,s.d.plain(s.name(h))+' · order '+h.members.length,null)));
-  return '<div class="row pan-tools">'+jump+btn('fit','Fit lattice','choose')+'</div>'+
-    '<div class="canvas pan-lattice" tabindex="0" style="--sheet-width:'+p.box[2]*.76+'px">'+svg+'</div>';
+  const largeGrid=p.classes&&(p.box[2]>950||p.box[3]>800);
+  if(!largeGrid&&!p.reference&&(!p.lattice||s.G.subgroups.length<90))return '<div class="canvas">'+svg+'</div>';
+  const jump=p.lattice?choose('locate','Find a subgroup',opt('','Find a subgroup…','')+
+    join(s.G.subgroups,h=>opt(h.id,s.d.plain(s.name(h))+' · order '+h.members.length,null))):'';
+  const zoom=p.lattice&&s.latticeZoom;
+  const width=p.box[2]*(p.reference?(p.lattice ? .73 : 18/p.fontSize):.76);
+  return '<div class="row pan-tools">'+jump+btn('fit',zoom?'Fit lattice':'Zoom in','choose')+'</div>'+
+    '<div class="canvas pan-lattice'+(zoom?'':' fit')+'" tabindex="0" style="--sheet-width:'+width+'px">'+svg+'</div>';
 }
 function cubeFaces(s){
   const {G,a,H}=s;
@@ -142,10 +199,44 @@ function cubeFaces(s){
 function formula(s){
   const right=side==='right';
   return {multiply:right?'x ↦ xg':'x ↦ gx',elements:right?'x ↦ g⁻¹xg':'x ↦ gxg⁻¹',
-    subgroups:right?'K ↦ g⁻¹Kg':'K ↦ gKg⁻¹',cosets:right?'Hx ↦ Hxg':'xH ↦ gxH'}[s.kind];
+    subgroups:right?'H ↦ g⁻¹Hg':'H ↦ gHg⁻¹',cosets:right?'Hx ↦ Hxg':'xH ↦ gxH'}[s.kind];
 }
 function showingCover(s){
   return s.a.cos&&(s.layout==='cover'||s.layout==='octagon');
+}
+function graphKeys(s){
+  if(s.layout==='classes'&&s.permutation!=null){
+    const g=s.permutation;
+    return '<span class="permutation-key" style="color:'+Draw.classColor(s,g)+'">'+m('φ('+s.word(g)+')')+'</span>'+
+      btn('generators','Show generators','choose','title="Restore the generator arrows (Escape)"');
+  }
+  return join(s.gens,(g,i)=>btn('hide:'+g,Draw.keyEdge(i,s.G.order(g)!==2,s.d.native?.palette(s.gens)[g])+m(s.word(g)),'key',on(!s.hidden.includes(g))+' title="Toggle these edges"'))+
+    btn('gens','Edit','edit','title="Choose generators"');
+}
+function showPermutation(s,g){
+  s.permutation=g;
+  const graph=s.el.querySelector('.graph');
+  graph.querySelector('.keys').innerHTML=graphKeys(s);
+  graph.querySelector('.class-arrows').outerHTML=Draw.edges(s,s.a,s.plan);
+  for(const b of s.el.querySelectorAll('.switchboard .g'))b.setAttribute('aria-pressed',+b.dataset.g===g);
+  AnimationExport.clear(graph.querySelector('.playback'));
+  if(g==null){
+    const button=graph.querySelector('[data-do="animate"]');
+    delete button.replay;
+    button.innerHTML='▶ Animate '+m(s.word(+button.dataset.initial));
+  }
+}
+function tracePermutation(s,duration){
+  // Draw each arrow from its source, leaving the finished permutation in place.
+  const paths=s.el.querySelectorAll('.class-arrows path[stroke]');
+  if(!duration||!paths.length)return false;
+  for(const path of paths){
+    const len=path.getTotalLength();
+    path.style.strokeDasharray=len+'px '+len+'px';
+    path.animate([{strokeDashoffset:len+'px'},{strokeDashoffset:'0px'}],{duration:duration*.78,easing:'ease-in-out'});
+    path.nextElementSibling?.animate([{opacity:0},{opacity:0,offset:.72},{opacity:1,offset:.82},{opacity:1}],{duration});
+  }
+  return true;
 }
 function panel(s,k){
   const {G,H,kind}=s,a=s.a=Actions.make(G,kind,H),cos=!!a.cos;
@@ -154,24 +245,27 @@ function panel(s,k){
   const head='<div class="intro"><div class="identity">'+btn('group',m(G.type)+down,'choose group-title','aria-label="Choose group"')+
     '<span class="badge order">Order '+G.size+'</span></div><div class="tabs">'+tabs+'</div></div>';
   const caption={elements:'Elements by conjugation',multiply:'Elements by multiplication',subgroups:'Subgroups by conjugation',cosets:'Cosets by multiplication'}[kind];
-  const legend=join(s.gens,(g,i)=>btn('hide:'+g,Draw.keyEdge(i,G.order(g)!==2)+m(s.word(g)),'key',on(!s.hidden.includes(g))+' title="Toggle these edges"'));
   const orbit=a.orbits.length>1?choose('focus','Focus on an orbit',opt(-1,'All '+a.orbits.length+' orbits',s.focus)+
     join(a.orbits,(o,i)=>opt(i,'Orbit of '+s.d.plain(s.point(o[0]))+' · '+o.length,s.focus))):'';
   const choices=cos?[['auto','Coset graph'],['cover','Cayley graph']]:
-    elem?[['auto','By orbit'],['cayley','On Cayley graph'],['cycles','On cycle graph']]:
+    elem?[['classes','Conjugacy class boxes'],['auto','By orbit'],['cayley','On Cayley graph'],['cycles','On cycle graph']]:
     sub?[['auto','On lattice'],['orbits','By orbit']]:[['auto',s.gens[0]===1?'Red cycles':'Two rings']];
   if((cos||kind==='multiply')&&s.d.dicyclic)
     choices.push(['octagon',s.gens[1]===G.n?'Blue 4-cycles':'Four spokes']);
   const layout=choices.length>1?choose('layout','Graph layout',join(choices,([value,text])=>opt(value,text,s.layout))):'';
-  const ordering=sub&&s.layout==='auto'&&s.focus<0&&a.orbits.some(o=>o.length>=4)?
+  const ordering=sub&&!G.reference&&s.layout==='auto'&&s.focus<0&&a.orbits.some(o=>o.length>=4)?
     choose('ordering','Subgroup arrangement',opt('auto','Lattice order',s.ordering)+
       opt('red','Untangle red',s.ordering)+opt('blue','Untangle blue',s.ordering)):'';
   // In this view each element is a site, and each whole coset is one point.
   const cover=showingCover(s)?Actions.connection(a,'collapse'):null;
   const view=cover?{...s,a:cover.source,preimage:cover.map}:s;
   const p=s.plan=Draw.plan(view);
-  const title='<div class="row heading"><h2>'+caption+'</h2>'+m(formula(s))+btn('expand',expand,'icon-btn push','aria-label="Enlarge action graph"')+'</div>';
-  const tools='<div class="row options"><div class="keys">'+legend+btn('gens','Edit','edit','title="Choose generators"')+'</div><div>'+layout+ordering+orbit+btn('display',settings+' Display','choose')+'</div></div>';
+  const visible=s.gens.filter(g=>!s.hidden.includes(g));
+  const candidates=visible.length?visible:s.gens;
+  const initial=s.permutation??s.pin?.g??candidates.find(g=>p.ids.some(i=>view.a.perms[g][i]!==i))??candidates[0];
+  const playback='<div class="row playback push">'+btn('animate','▶ Animate '+m(s.word(initial)),'choose','data-initial="'+initial+'" title="Play this permutation here. Choose another element on the switchboard."')+'</div>';
+  const title='<div class="row heading"><h2>'+caption+'</h2>'+m(formula(s))+playback+btn('expand',expand,'icon-btn','aria-label="Enlarge action graph"')+'</div>';
+  const tools='<div class="row options"><div class="keys">'+graphKeys(s)+'</div><div>'+layout+ordering+orbit+btn('display',settings+' Display','choose')+'</div></div>';
   const captionLine='<div class="caption" aria-live="polite"></div>';
   const graph='<section class="sheet graph">'+title+tools+
     (cos?'<div class="coset-band">'+captionLine+'<div class="base">'+m('H = '+s.name(H))+' <span>·</span> '+H.index+' '+side+' coset'+(H.index===1?'':'s')+' · '+(H.normal?'normal':a.aut.N===H?'fully unnormal':'moderately unnormal')+'</div></div>':'')+
@@ -180,8 +274,8 @@ function panel(s,k){
     (cos&&!cover?'<div class="quick-sym"><span>Aut<sub>'+m('G')+'</sub> ≅ '+m(a.aut.type)+'</span>'+
        choose('symmetry','Play a symmetry',opt('','Play a symmetry…','')+join(a.aut.blue,(v,i)=>opt(i,'H ↦ '+s.d.plain(s.point(v))+' · order '+Actions.cycles(a.aut.symmetries[i])[0].length,-1)))+'</div>':'')+
     (cos&&s.members?'<div class="member-list">'+join(a.points,i=>'<button data-p="'+i+'">'+m(s.point(i)+' = '+s.d.set(a.cos.sets[i],s))+'</button>')+'</div>':'')+connections(s)+'</section>';
-  const board='<section class="sheet switchboard"><div class="row"><h2>Group switchboard</h2>'+AnimationExport.button+btn('cycle','Cycles','choose push',on(s.cycle))+'</div>'+
-    '<div class="buttons">'+join(G.elements,g=>'<button class="g" data-g="'+g+'" title="Play '+s.d.plain(s.word(g))+' · Order '+G.order(g)+'">'+m(s.word(g))+'</button>')+'</div><div class="readout">Hover to see fixed points. Click to play a permutation.</div></section>';
+  const board='<section class="sheet switchboard"><div class="row"><h2>Group switchboard</h2>'+btn('cycle','Cycles','choose push',on(s.cycle))+'</div>'+
+    switchboard(s)+'<div class="readout">Hover to see fixed points. Click to play a permutation.</div></section>';
   const picker=cos||s.lattice?lattice(s):'';
   const table=tableView(s);
   return head+'<div class="workspace">'+graph+'<div class="stack">'+board+(cos?picker:table)+'</div></div>'+
@@ -238,13 +332,13 @@ function details(s){
   const descriptions={
     multiply:['All elements of the group','Only the identity fixes a point.','A nonidentity button fixes nothing.','No global fixed points','The identity alone'],
     elements:['Conjugacy classes of elements','The centralizer '+m('C_G(x)')+' consists of buttons that commute with '+m('x')+'.','The elements of '+m('C_G(g)')+' commute with '+m('g')+'.','The center','The center'],
-    subgroups:['Conjugacy classes of subgroups','The normalizer '+m('N_G(K)')+' consists of buttons that send '+m('K')+' to itself.','The subgroups normalized by '+m('g')+'.','Normal subgroups','The intersection of all normalizers'],
+    subgroups:['Conjugacy classes of subgroups','The normalizer '+m('N_G(H)')+' consists of buttons that send '+m('H')+' to itself.','The subgroups normalized by '+m('g')+'.','Normal subgroups','The intersection of all normalizers'],
     cosets:['All '+side+' cosets of '+m('H'),'The conjugate '+m(right?'x⁻¹Hx':'xHx⁻¹')+' fixes '+m(right?'Hx':'xH')+'.','The cosets whose stabilizer contains '+m('g')+'.',s.H.id==='G'?'The unique coset':'No global fixed points','The core of '+m('H')+', the intersection of its conjugates']
   }[kind];
   const badges=[['Faithful',a.kernel.id==='e'],['Transitive',a.orbits.length===1],['Free',a.stab.every(h=>h.id==='e')]];
   return '<div class="row"><h2>Action details</h2>'+join(badges,([n,v])=>'<span class="badge '+(v?'order':'no')+'">'+(v?n:'Not '+n.toLowerCase())+'</span>')+
     btn('autos','Symmetries','choose push')+(!a.cos?btn('lattice',(s.lattice?'Hide':'Show')+' lattice','choose'):'')+'</div>'+
-    '<div class="fact-grid">'+join(['Orbits · '+a.orbits.length,'Stabilizer · stab('+ (a.cos?right?'Hx':'xH':kind==='subgroups'?'K':'x')+')','Fixator · fix(g)','Fixed points · '+a.fixed.length,'Kernel · '+m(s.name(a.kernel))],(t,i)=>
+    '<div class="fact-grid">'+join(['Orbits · '+a.orbits.length,'Stabilizer · stab('+ (a.cos?right?'Hx':'xH':kind==='subgroups'?'H':'x')+')','Fixator · fix(g)','Fixed points · '+a.fixed.length,'Kernel · '+m(s.name(a.kernel))],(t,i)=>
     '<div tabindex="0" data-fact="'+i+'"><strong>'+t+'</strong><p>'+descriptions[i]+'</p></div>')+'</div>'+
     '<div class="row sizes"><strong>Orbit sizes</strong>'+join(a.orbits,(o,i)=>btn('focus:'+i,o.length,'size',on(s.focus===i)+' title="Orbit of '+s.d.plain(s.point(o[0]))+'"'))+
     '<span class="push">|'+m('S')+'| = '+a.points.length+'</span></div>';
@@ -256,8 +350,8 @@ function shoeboxes(s){
   s.proof=false;
   const cell=Math.max(32,Math.min(125,13+8*Math.max(...G.elements.map(g=>s.word(g).length))));
   return '<section class="sheet shoebox"><div class="row"><h2>Orbit counting with shoeboxes</h2>'+
-    btn('collect','▷ Collect blue boxes','primary push')+AnimationExport.button+btn('boxes','×','choose','aria-label="Hide shoeboxes"')+'</div>'+
-    '<p>One partition per '+(elem?'element '+m('x')+', by left cosets of '+m('⟨x⟩')+'. The circled entry is '+m('x')+'. Blue entries centralize '+m('x'):'subgroup '+m('K')+', by its left cosets. Blue entries normalize '+m('K'))+'. Each blue entry is a checkmark in that column.</p>'+
+    btn('collect','▷ Collect blue boxes','primary push')+btn('boxes','×','choose','aria-label="Hide shoeboxes"')+'</div>'+
+    '<p>One partition per '+(elem?'element '+m('x')+', by left cosets of '+m('⟨x⟩')+'. The circled entry is '+m('x')+'. Blue entries centralize '+m('x'):'subgroup '+m('H')+', by its left cosets. Blue entries normalize '+m('H'))+'. Each blue entry is a checkmark in that column.</p>'+
     join(a.orbits,(o,j)=>{
       const size=a.stab[o[0]].members.length,blocks=o.map(i=>Actions.boxes(a,i));
       const n=blocks[0][0].xs.length,count=G.size/n;
@@ -289,11 +383,12 @@ function collect(row,back=false,continuing=false){
   const after=nodes.map(el=>el.getBoundingClientRect());
   const duration=matchMedia('(prefers-reduced-motion: reduce)').matches?0:1050;
   nodes.forEach((el,i)=>el.animate([{transform:'translate('+(before[i].x-after[i].x)+'px,'+(before[i].y-after[i].y)+'px)'},{transform:'none'}],{duration,easing:'ease-in-out'}));
-  if(duration)AnimationExport.watch('Collect blue boxes',()=>AnimationExport.snapshot([],
+  if(duration)AnimationExport.watch(row.closest('.shoebox').firstElementChild,'Collect blue boxes',()=>AnimationExport.snapshot([],
     row.querySelectorAll('.partition > b,.block')),continuing?1550:1170,continuing);
 }
 async function gather(s,j){
   const rows=[...s.el.querySelectorAll('.proof-row')];
+  AnimationExport.clear(s.el.querySelector('.shoebox').firstElementChild);
   highlight(s,null);
   if(j!==undefined){const row=rows[j];collect(row,!!row.original)}
   else if(s.proof)rows.forEach(row=>collect(row,true));
@@ -327,7 +422,14 @@ function highlight(s,mark){
   const buttons=g!=null?[g]:p!=null?a.stab[p].members:h?h.members:mark?.kernel?a.kernel.members:[];
   const stab=p!=null?a.stab[p]:mark?.kernel?a.kernel:null;
   for(const root of [el,...(dialog.open&&active===panels.indexOf(s)?[dialog]:[])]){
-    root.querySelectorAll('.lit,.cross,.orbit-lit').forEach(node=>node.classList.remove('lit','cross','orbit-lit'));
+    root.querySelectorAll('.lit,.cross,.orbit-lit,.trace').forEach(node=>node.classList.remove('lit','cross','orbit-lit','trace'));
+    if(p!=null&&s.permutation!=null&&g==null){
+      const j=a.perms[s.permutation][p];
+      // Transpositions share one undirected path for both directions.
+      root.querySelector('.class-arrows [data-from="'+p+'"]')?.classList.add('trace');
+      if(a.perms[s.permutation][j]===p)root.querySelector('.class-arrows [data-to="'+p+'"]')?.classList.add('trace');
+      root.querySelector('.class-word[data-p="'+j+'"]')?.classList.add('trace');
+    }
     if(G.key==='S4xC2'){
       const id=h?.id??(a.kind==='subgroups'?G.subgroups[p]?.id:null);
       root.querySelectorAll('.incident').forEach(n=>n.classList.remove('incident'));
@@ -349,23 +451,32 @@ function highlight(s,mark){
   }
   const caption=el.querySelector('.caption'),readout=el.querySelector('.readout');
   caption.innerHTML=p!=null&&g!=null?m(s.word(g))+' sends '+m(s.point(p))+' to '+m(s.point(a.perms[g][p]))+' · cycle length '+a.orders[g][p]:
+    p!=null&&s.permutation!=null?m(s.point(p)+' ↦ '+s.point(a.perms[s.permutation][p]))+' · cycle length '+a.orders[s.permutation][p]:
     p!=null?'stab('+m(s.point(p))+') = '+m(s.name(stab))+' &nbsp; · &nbsp; |orb| = '+stab.index+(a.cos?' &nbsp; '+m(s.d.set(a.cos.sets[p],s)):''):
     h?m(s.name(h)+' ≅ '+h.type)+' · order '+h.members.length+' · index '+h.index+' · '+plural(h.conjugates.length,'conjugate')+' · '+plural(points.length,'fixed point'):
     g!=null?m(s.word(g))+' fixes '+points.length+' of '+a.points.length+' points':
     showingCover(s)?'One color per '+side+' coset':
     a.cos?'<span class="dot blue"></span> Cosets in '+m('N_G(H)')+' <span class="dot red"></span> Other cosets':
+    s.layout==='classes'?(s.permutation==null?'Choose a switchboard element to see its permutation.':'A line swaps two elements. A loop marks a fixed element.'):
     G.key==='S4xC2'?'The mirrors '+m('s, t, u')+' negate the first coordinate, swap the first two, and swap the last two. '+m('c')+' is central inversion.':
     'Hover over a point to see its stabilizer. Click to pin.';
   readout.innerHTML=g!=null?(s.cycle?cycleText(s,a.perms[g]):'fix('+m(s.word(g))+') = '+m('{'+a.fix[g].map(i=>s.point(i)).join(', ')+'}')):
     p!=null?'stab('+m(s.point(p))+') = '+m(s.d.set(stab.members,s)):s.cycle?'Select a button to see its cycles.':'Hover to see fixed points. Click to play a permutation.';
 }
-function play(s,perm,tag,g){
+function play(s,perm,tag,g,explicit=false){
+  const button=s.el.querySelector('[data-do="animate"]');
+  button.replay=()=>play(s,perm,tag,g,true);
+  button.innerHTML='▶ Animate '+(g==null?'σ':m(s.word(g)));
   // A second press interrupts the previous permutation.
   s.el.querySelectorAll('.graph .travel-copy').forEach(el=>el.remove());
   const nodes=s.el.querySelectorAll('.graph .node');
-  const duration=matchMedia('(prefers-reduced-motion: reduce)').matches?0:1150;
+  const duration=!explicit&&matchMedia('(prefers-reduced-motion: reduce)').matches?0:1150;
   const points=s.plan.pts;
-  nodes.forEach(node=>{
+  let animated=!!duration;
+  if(s.plan.classes){
+    showPermutation(s,g);
+    animated=tracePermutation(s,duration);
+  }else nodes.forEach(node=>{
     const i=+(node.dataset.site??node.dataset.p);
     const j=showingCover(s)?s.G.step(i,g):perm[i];
     node.getAnimations().forEach(anim=>anim.cancel());
@@ -391,59 +502,143 @@ function play(s,perm,tag,g){
       {transform:at(u,v),opacity:0}],{duration,fill:'forwards'});
     trip.onfinish=()=>copy.remove();
   });
-  if(duration)AnimationExport.watch('Permutation · '+s.G.key,
+  const playback=s.el.querySelector('.graph .playback');
+  if(!animated)AnimationExport.clear(playback);
+  else AnimationExport.watch(playback,
+    (g==null?'Symmetry':'Permutation by '+s.d.plain(s.word(g)))+' · '+s.d.plain(s.G.type)+' · '+names[s.kind],
     ()=>AnimationExport.snapshot(s.el.querySelectorAll('.graph .canvas > svg')),duration+60);
   s.el.querySelector('.readout').innerHTML=tag+' '+cycleText(s,perm);
 }
 function modal(title,body,cls=''){
   cancelMotion();dialog.className=cls;
+  dialog.dataset.section=({catalogue:'groups','example-menu':title==='Examples'?'examples':'compare'})[cls]||'';
   dialog.innerHTML='<div class="dialog-head row"><h2 id="dialog-title">'+title+'</h2>'+btn('close','×','push choose','aria-label="Close"')+'</div><div class="inside">'+body+'</div>';
   if(!dialog.open)dialog.showModal();
-  dialog.scrollTop=0;
+  dialog.scrollTop=0;highlightSection();
 }
-const exampleTitle=title=>title.replace(/[A-Z]_[0-9]+/g,t=>m(t));
+const exampleTitle=title=>title.replace(/(?:Dic|[A-Z])_[0-9]+/g,t=>m(t));
 function catalog(selected){
   const list=Actions.entries;
   const key=e=>byOrder?'Order '+e.size:e.family;
   const categories=byOrder?[...new Set(list.map(key))]:['Dihedral groups','Dicyclic groups','Other named groups','Other direct products','Other semidirect products'];
   return join(categories,c=>'<div class="category"><h3>'+c+'</h3><div class="catalog">'+join(list.filter(e=>key(e)===c),e=>{
     const label=m(e.type)+(e.key==='S4xC2'?' · Cube':'')+(byOrder?'':'<small><span class="sr-only">Order </span>'+e.size+'</small>');
-    return selected?btn('pick:'+e.key,label,'choose',on(selected===e.key)):
-      '<a class="choose" href="#'+e.key+'/subgroups'+sideSuffix()+'">'+label+'</a>';
+    return selected!==undefined?btn('pick:'+e.key,label,'choose',on(selected===e.key)):
+      '<a class="choose" data-section="groups" href="#'+e.key+'/subgroups'+sideSuffix()+'">'+label+'</a>';
   })+'</div></div>');
 }
 const sideSuffix=()=>side==='left'?'/left':'';
 const sorting=()=>btn('family','By family','choose',on(!byOrder))+btn('byorder','By order','choose',on(byOrder));
-function groupsMenu(s){
-  modal('Choose a group','<div class="row">'+sorting()+'</div>'+catalog(s.G.key),'catalogue');
+function panelSelector(){
+  return panels.length<2?'':choose('target','Comparison panel',join(panels,(s,i)=>
+    opt(i,(i?'Right':'Left')+' · '+s.d.plain(s.G.type),active)));
 }
+function groupsMenu(s){
+  modal('Choose a group','<div class="row">'+sorting()+panelSelector()+'</div>'+catalog(s?.G.key??null),'catalogue');
+}
+function highlightSection(){
+  const section=dialog.open&&dialog.dataset.section||
+    ($('#actions-list')?.open?'actions':panels.length===2?'compare':!panels.length?'home':history.state?.section||'actions');
+  for(const item of document.querySelectorAll('#tools [data-section]')){
+    if(item.dataset.section===section)item.setAttribute('aria-current','page');
+    else item.removeAttribute('aria-current');
+  }
+}
+function markAction(){
+  for(const b of document.querySelectorAll('.action-menu button'))
+    b.setAttribute('aria-pressed',b.dataset.do==='action:'+panels[active]?.kind);
+}
+function navigation(){
+  const home='#home'+sideSuffix();
+  $('.app-home').href=home;
+  const tool=(key,label,path,cls='choose')=>btn(key,(path?icon(path):'')+label,cls,'data-section="'+key+'" aria-haspopup="dialog"');
+  $('#tools').innerHTML='<a class="quiet" data-section="home" href="'+home+'">'+icon('M3 10l9-8 9 8v11h-6v-8H9v8H3z')+'Home</a>'+
+    tool('groups','Groups','M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z')+
+    '<details id="actions-list"><summary class="choose" data-section="actions">Actions '+down+'</summary>'+
+    '<div class="action-menu">'+panelSelector()+join(Object.entries(actionNames),([kind,name])=>
+      btn('action:'+kind,name,'',on(panels[active]?.kind===kind)))+'</div></details>'+
+    tool('examples','Examples','M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15')+
+    btn('compare',icon('M3 8h18l-5-5M21 16H3l5 5')+'Compare','choose','data-section="compare" title="'+
+      (panels.length===1?'Compare this action side by side':'Choose a comparison')+'"')+
+    '<div class="guide-tools">'+tool('side',(side==='right'?'Left-to-right':'Right-to-left')+down)+
+    tool('help','How to use','M21.5 12a9.5 9.5 0 1 1-19 0 9.5 9.5 0 0 1 19 0M9 9a3 3 0 1 1 4 2.82c-1 .5-1 1-1 2M12 17h.01','quiet')+'</div>';
+  $('#actions-list').ontoggle=()=>{
+    const target=$('.action-menu select');
+    if(target){
+      target.value=active;
+      markAction();
+    }
+    highlightSection();
+  };
+  highlightSection();
+}
+for(const event of ['click','focusin'])document.addEventListener(event,e=>{
+  const list=$('#actions-list[open]');
+  if(list&&!list.contains(e.target))list.open=false;
+});
+function exampleMenu(compareOnly=false){
+  const items=ids=>join(ids,i=>{
+    const [,title,desc]=examples[i];
+    return btn('example:'+i,exampleTitle(title)+'<small>'+desc+'</small>','example');
+  });
+  modal(compareOnly?'Compare actions':'Examples',compareOnly?items(comparisons):
+    join(Object.entries(cards),([kind,card])=>'<h3>'+actionNames[kind]+'</h3>'+items(card.ids))+
+    '<h3>Compare actions</h3>'+items(comparisons),'example-menu');
+}
+// Render static, non-focusable versions of the actual action graphs.
+function preview(i,mini=false){
+  const s=create(...examples[i][0].split('/'));
+  s.a=Actions.make(s.G,s.kind,s.H);
+  // Use the live renderer unchanged. The enclosing link owns all interaction.
+  const svg=Draw.figure(s,Draw.plan(s));
+  return svg.replace('class="figure','class="figure '+(mini?'preview':'overview'))
+    .replace(/ (?:data-p|data-site|tabindex|role|aria-label)="[^"]*"/g,'')
+    .replace('<svg ','<svg aria-hidden="true" ');
+}
+const expanded=new Set();
 function home(){
-  shoeboxLayout.disconnect();
+  shoeboxLayout.disconnect();boardLayout.disconnect();
   panels=[];
-  $('.app-home').href='#home'+sideSuffix();
-  $('#tools').innerHTML='';
-  const starters=indices=>join(indices,i=>{
+  $('#comparison-tools').innerHTML='';
+  navigation();
+  const starters=ids=>join(ids,i=>{
     const [hash,title,desc]=examples[i];
-    return '<a class="starter" href="#'+hash+sideSuffix()+'"><span>'+exampleTitle(title)+'<small>'+desc+'</small></span>'+icon('M4 12h16m-6-6 6 6-6 6')+'</a>';
+    return '<a class="starter" data-section="examples" href="#'+hash+sideSuffix()+'">'+preview(i,true)+
+      '<span>'+exampleTitle(title)+'<small>'+desc+'</small></span>'+icon('M4 12h16m-6-6 6 6-6 6')+'</a>';
+  });
+  const tiles=join(Object.entries(cards),([kind,{ids,question}],i)=>{
+    const first=ids[0],href='#'+examples[first][0]+sideSuffix();
+    return `<section><a class="action-title" data-section="actions" href="${href}"><h2>${i+1}. ${actionNames[kind]}</h2>${m(formula({kind}))}</a>
+      <p><em>${exampleTitle(question)}</em></p>
+      <a class="main-preview" data-section="examples" href="${href}" aria-label="Explore ${examples[first][1].replaceAll('_','')}">${preview(first)}</a>
+      <h3>Starter examples</h3>${starters(ids.slice(0,2))}
+      <details data-kind="${kind}" ${expanded.has(kind)?'open':''}><summary>More <small>(${ids.length-2})</small></summary></details></section>`;
   });
   $('#panels').className='home';
   $('#panels').innerHTML=`
-    <div class="starters">
-      <section><h2>Start with an example</h2>${starters([0,1,3,7])}</section>
-      <section><h2>Compare actions</h2>${starters([6,9,5,8])}</section>
-    </div>
+    <div class="starters">${tiles}</div>
     <section class="directory">
       <div class="row"><h2>Choose a group</h2><div class="row push">${sorting()}</div></div>
-      <p>Explore actions on elements, subgroups, and cosets for over 50 nonabelian groups. Select a group to open its subgroup lattice.</p>
+      <p>Select one of ${Actions.entries.length} nonabelian groups to open its subgroup lattice.</p>
       <div id="groups">${catalog()}</div>
     </section>`;
+  for(const list of document.querySelectorAll('.starters details')){
+    const kind=list.dataset.kind;
+    list.ontoggle=()=>{
+      if(!list.isConnected)return;
+      if(!list.open){expanded.delete(kind);return}
+      expanded.add(kind);
+      if(list.childElementCount===1)list.insertAdjacentHTML('beforeend',starters(cards[kind].ids.slice(2)));
+    };
+    if(list.open)list.ontoggle();
+  }
 }
 function conventions(){
   const option=(value,title,rule,formula)=>btn('useSide:'+value,title+(value===side?' · Current':'')+
     '<small>'+rule+'</small><span class="math">'+formula+'</span>','example',on(value===side));
   modal('Left and right actions','<p>Press <i>a</i>, then <i>b</i>. Which product gives the same motion?</p>'+
-    option('right','Right action','Read products from left to right.','(s · a) · b = s · (ab)')+
-    option('left','Left action','Read products from right to left.','b · (a · s) = (ba) · s')+
+    option('right','Left-to-right · Right action','Read products from left to right.','(s · a) · b = s · (ab)')+
+    option('left','Right-to-left · Left action','Read products from right to left.','b · (a · s) = (ba) · s')+
     '<p>For conjugation, a right action sends '+m('x')+' to '+m('g⁻¹xg')+' and a left action sends it to '+m('gxg⁻¹')+'. The same rule applies to subgroups.</p>'+
     '<p>On cosets, multiply on the right, '+m('Hx')+' → '+m('Hxg')+', or on the left, '+m('xH')+' → '+m('gxH')+'.</p>'+
     (panels.length>1?'<p>The choice applies to both panels.</p>':''));
@@ -451,7 +646,7 @@ function conventions(){
 function display(s){
   const {G}=s;
   const labels=G.notation||(G.dic?{rs:'Products',sr:'Reversed products',quat:'Quaternion labels'}:{rf:'rⁱfʲ',fr:'fʲrⁱ',st:'Two flips',perm:'Permutations'});
-  const fields={loops:'Self-loops',stabs:'Label stabilizers',...(s.kind==='subgroups'||s.a.cos||s.lattice?{types:'Isomorphism types',...(s.a.cos||s.lattice&&s.kind!=='subgroups'?{pickerClasses:'Outline conjugacy classes'}:{}),normal:'Shade normal subgroups'}:{}),
+  const fields={...(s.layout==='classes'?{classLines:'Conjugacy class borders'}:{}),loops:'Self-loops',stabs:'Label stabilizers',...(s.kind==='subgroups'||s.a.cos||s.lattice?{types:'Isomorphism types',...(s.a.cos||s.lattice&&s.kind!=='subgroups'?{pickerClasses:'Outline conjugacy classes'}:{}),normal:'Shade normal subgroups'}:{}),
     ...(s.kind==='subgroups'?{inclusions:'Inclusion edges'}:{}),...(s.a.cos?{members:'List coset members'}:{})};
   modal('Display','<div class="row">Element labels '+choose('notation','Element labels',join(Object.entries(labels),([v,t])=>opt(v,t,s.notation)))+'</div>'+
     join(Object.entries(fields),([v,t])=>'<label class="toggle"><input type="checkbox" data-change="'+v+'" '+(s[v]?'checked':'')+'>'+t+'</label>')+btn('close','Done','primary'));
@@ -545,7 +740,7 @@ function mapView(s,mode,i){
   if(mode!=='collapse'&&mode!=='conjugates'&&!matchMedia('(prefers-reduced-motion: reduce)').matches)start();
 }
 function setKind(s,kind,h){
-  Object.assign(s,{kind,H:h||s.H,focus:-1,layout:'auto',pin:null,boxes:false,proof:false,members:false});
+  Object.assign(s,{kind,H:h||s.H,focus:-1,layout:initialLayout(kind),permutation:null,pin:null,boxes:false,proof:false,members:false});
 }
 function matching(s){
   return panels.filter(o=>o===s||(linked&&s.G.key===o.G.key));
@@ -563,18 +758,36 @@ function chooseH(s,h){
 document.addEventListener('click',e=>{
   const el=e.target.closest('[data-do],[data-p],[data-h],[data-g],[data-col]');
   if(!el)return;
-  if(!panels.length){
-    if(el.dataset.do==='family'||el.dataset.do==='byorder'){
-      byOrder=el.dataset.do==='byorder';
+  const t=el.dataset,[cmd,arg]=(t.do||'').split(':'),n=+arg;
+  switch(cmd){
+    case 'close':dialog.close();return;
+    case 'groups':return groupsMenu(panels[active]);
+    case 'pick':if(!panels.length)return navigate(arg+'/subgroups','groups');break;
+    case 'family':case 'byorder':
+      byOrder=cmd==='byorder';
+      if(dialog.open)return groupsMenu(panels[active]);
       for(const button of document.querySelectorAll('.directory button'))button.setAttribute('aria-pressed',button===el);
-      $('#groups').innerHTML=catalog();
-    }
-    return;
+      $('#groups').innerHTML=catalog();return;
+    case 'examples':return exampleMenu();
+    case 'example':return navigate(examples[n][0],'examples',true);
+    case 'compare':if(panels.length!==1)return exampleMenu(true);break;
+    case 'action':if(!panels.length)return navigate(examples[cards[arg].ids[0]][0],'actions');break;
+    case 'side':return conventions();
+    case 'useSide':
+      if(!panels.length){side=arg;dialog.close();history.replaceState(null,'','#home'+sideSuffix());return home()}
+      break;
+    case 'help':return modal('Explore an action','<p><strong>Conjugacy class boxes</strong> keep each class together. Press a group button to trace its permutation. Hover over a word to follow its image. Choose Show generators or press Escape to reset. Select By orbit for circular diagrams.</p><p>Select an action or open a starter example. Choose Groups to change the group. Compare opens examples from Home or copies your current action into a second panel. Hover over a button to see its fixator. Press it to play the permutation. Animate plays it again. Export lets you preview the recording before choosing a format. Hover over a point to see its stabilizer, click to pin it, and press Escape to clear.</p><p>Colored arrows are generator steps. A plain colored edge exchanges its endpoints. Click a generator in the legend to hide its edges. Gray lines in a lattice indicate subgroup inclusions.</p><p>In the fixed point table, a check means that the row button fixes the column point. The order table gives the length of its cycle through that point. The margins count checks or ones. A full row belongs to the kernel, and a full column is a global fixed point.</p><p>In Cosets, select any subgroup. Blue vertices are possible images of the base coset under symmetries. Try the playable symmetries below the graph.</p><p>Right actions apply buttons from left to right. Switch sides in the header to use left actions.</p>');
   }
+  if(!panels.length)return;
   const s=eventState(e),{G,a}=s;
   active=panels.indexOf(s);
-  const t=el.dataset;
   if(t.h)return chooseH(s,G.byId[t.h]);
+  if(cmd==='animate'){
+    if(el.replay)return el.replay();
+    const g=+t.initial;
+    s.pin={g};highlight(s,s.pin);
+    return play(s,a.perms[g],m(s.word(g))+' →',g,true);
+  }
   if(t.g!=null){
     const g=+t.g;
     for(const o of matching(s)){
@@ -586,16 +799,11 @@ document.addEventListener('click',e=>{
     const p=+(t.p??t.col);
     s.pin=s.pin?.p===p?null:{p};highlight(s,s.pin);return;
   }
-  const [cmd,arg]=t.do.split(':'),n=+arg;
   if(['jump','play','reverse'].includes(cmd))return;
   switch(cmd){
-    case 'close':dialog.close();return;
-    case 'help':return modal('Explore an action','<p>Choose a group and one of four actions. Hover over a button to see its fixator. Press it to play the permutation. Hover over a point to see its stabilizer, click to pin it, and press Escape to clear.</p><p>Colored arrows are generator steps. A plain colored edge exchanges its endpoints. Click a generator in the legend to hide its edges. Gray lines in a lattice indicate subgroup inclusions.</p><p>In the fixed point table, a check means that the row button fixes the column point. The order table gives the length of its cycle through that point. The margins count checks or ones. A full row belongs to the kernel, and a full column is a global fixed point.</p><p>In Cosets, select any subgroup. Blue vertices are possible images of the base coset under symmetries. Try the playable symmetries below the graph.</p><p>Right actions apply buttons from left to right. Switch sides in the header to use left actions.</p>');
     case 'group':return groupsMenu(s);
-    case 'family':case 'byorder':byOrder=cmd==='byorder';return groupsMenu(s);
-    case 'pick':panels[active]=create(arg,s.kind);break;
-    case 'examples':return modal('Examples',join(examples,([hash,title,desc],i)=>btn('example:'+i,exampleTitle(title)+'<small>'+desc+'</small>','example')));
-    case 'example':dialog.close();selectedExample=examples[n][0];history.pushState(null,'','#'+selectedExample+sideSuffix());loadPage();window.scrollTo(0,0);return;
+    case 'pick':showExample();panels[active]=create(arg,s.kind);history.replaceState({section:'groups'},'');break;
+    case 'action':case 'kind':showExample();setKind(s,arg);history.replaceState({section:'actions'},'');break;
     case 'compare':{
       const copy=create(G.key,s.kind,s.H.id);
       for(const k of Object.keys(copy))if(typeof copy[k]!=='function')copy[k]=Array.isArray(s[k])?s[k].slice():s[k];
@@ -603,16 +811,27 @@ document.addEventListener('click',e=>{
     }
     case 'single':panels=panels.slice(0,1);active=0;break;
     case 'link':linked=!linked;break;
-    case 'side':return conventions();
-    case 'useSide':dialog.close();if(side===arg)return;side=arg;panels=panels.map(o=>Object.assign(create(o.G.key,o.kind,o.H.id),{gens:o.gens,loops:o.loops,types:o.types,orders:o.orders,boxes:o.boxes,ordering:o.ordering,layout:o.layout,pickerClasses:o.pickerClasses}));break;
-    case 'kind':setKind(s,arg);break;
+
+    case 'useSide':dialog.close();if(side===arg)return;side=arg;panels=panels.map(o=>Object.assign(create(o.G.key,o.kind,o.H.id),{gens:o.gens,loops:o.loops,types:o.types,orders:o.orders,boxes:o.boxes,ordering:o.ordering,layout:o.layout,classLines:o.classLines,pickerClasses:o.pickerClasses}));break;
+
     case 'hide':s.hidden=s.hidden.includes(n)?s.hidden.filter(g=>g!==n):[...s.hidden,n];break;
     case 'fit':{
-      const box=el.parentElement.nextElementSibling,fit=box.classList.toggle('fit');
-      el.textContent=fit?'Zoom in':'Fit lattice';
-      if(!fit)centerLattice(box,s,G.byId[el.previousElementSibling.value]||s.H);
+      const box=el.parentElement.nextElementSibling;
+      if(el.previousElementSibling&&G.reference){
+        s.latticeZoom=!s.latticeZoom;
+        render();return;
+      }
+      const fit=box.classList.toggle('fit');
+      el.textContent=fit?'Zoom in':el.previousElementSibling?'Fit lattice':'Fit graph';
+      if(!fit&&el.previousElementSibling)centerLattice(box,s,G.byId[el.previousElementSibling.value]||s.H);
+      else if(!fit)box.scrollTo((box.scrollWidth-box.clientWidth)/2,(box.scrollHeight-box.clientHeight)/2);
       return;
     }
+    case 'generators':
+      for(const o of matching(s))if(o.plan.classes){
+        o.pin=null;showPermutation(o,null);highlight(o,null);
+      }
+      return;
     case 'display':return display(s);
     case 'gens':case 'default':return generators(s,cmd==='default'?create(G.key).gens:s.gens);
     case 'gen':{
@@ -650,12 +869,25 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('change',e=>{
   const key=e.target.dataset.change;if(!key||key==='zoom')return;
+  if(key==='target'){
+    active=+e.target.value;
+    if(dialog.open)return groupsMenu(panels[active]);
+    markAction();
+    return;
+  }
   const s=eventState(e);
   if(key==='locate'){
-    const h=s.G.byId[e.target.value],box=e.target.parentElement.nextElementSibling;
+    const h=s.G.byId[e.target.value];
+    let box=e.target.parentElement.nextElementSibling;
     if(!h)return highlight(s,s.pin);
+    if(s.G.reference&&!s.latticeZoom){
+      const picker=!!box.querySelector('[data-h]');
+      s.latticeZoom=true;render();
+      box=s.el.querySelector((picker?'.lattice':'.graph')+' .pan-lattice');
+      box.previousElementSibling.querySelector('select').value=h.id;
+    }
     box.classList.remove('fit');
-    e.target.nextElementSibling.textContent='Fit lattice';
+    box.previousElementSibling.lastElementChild.textContent='Fit lattice';
     centerLattice(box,s,h);
     highlight(s,box.querySelector('[data-h]')?{h:h.id}:{p:s.G.subgroups.indexOf(h)});
     return;
@@ -666,7 +898,7 @@ document.addEventListener('change',e=>{
     e.target.value='';return;
   }
   s[key]=key==='focus'?+e.target.value:e.target.type==='checkbox'?e.target.checked:e.target.value;
-  if(key==='layout')s.focus=-1;
+  if(key==='layout'){s.focus=-1;s.permutation=null}
   s.pin=null;render();
 });
 dialog.addEventListener('input',e=>{
@@ -683,10 +915,16 @@ function hover(e,out){
 }
 for(const event of ['mouseover','focusin','mouseout','focusout'])document.addEventListener(event,e=>hover(e,event.endsWith('out')));
 document.addEventListener('keydown',e=>{
-  if(e.key==='Escape'&&!dialog.open)for(const s of panels){s.pin=null;highlight(s,null)}
+  if(e.key==='Escape'&&$('#actions-list[open]')){
+    $('#actions-list').open=false;$('#actions-list summary').focus();return;
+  }
+  if(e.key==='Escape'&&!dialog.open)for(const s of panels){
+    if(s.plan.classes&&s.permutation!=null)showPermutation(s,null);
+    s.pin=null;highlight(s,null);
+  }
   if(['Enter',' '].includes(e.key)&&e.target.matches('.node')){e.preventDefault();e.target.dispatchEvent(new MouseEvent('click',{bubbles:true}))}
 });
-dialog.addEventListener('close',()=>{cancelMotion();cancelMotion=()=>{}});
+dialog.addEventListener('close',()=>{highlightSection();cancelMotion();cancelMotion=()=>{}});
 dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close()});
 window.addEventListener('hashchange',loadPage);
 loadPage();

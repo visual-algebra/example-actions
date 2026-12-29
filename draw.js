@@ -1,11 +1,11 @@
 // Shared SVG coordinates for the interactive figures and the animations.
 const Draw=(()=>{
-  const cycles=typeof module==='undefined'?Actions.cycles:require('./actions').cycles;
+  const {cycles,classGrid}=typeof module==='undefined'?Actions:require('./actions');
   const inks=['#ed2928','#164be0','#30a214','#9e43cd','#e07a03','#009cab','#ae275e'];
   const arrowhead=(typeof module==='undefined'?diagramsFor:require('./diagrams')).arrowhead;
-  function keyEdge(i,directed){
-    return '<svg width="32" height="14" viewBox="0 0 32 14" aria-hidden="true" fill="'+inks[i]+'">'+
-      '<path stroke="'+inks[i]+'" stroke-width="2.6" stroke-linecap="round" d="M2 7H'+(directed?23:30)+'"/>'+
+  function keyEdge(i,directed,color=inks[i]){
+    return '<svg width="32" height="14" viewBox="0 0 32 14" aria-hidden="true" fill="'+color+'">'+
+      '<path stroke="'+color+'" stroke-width="2.6" stroke-linecap="round" d="M2 7H'+(directed?23:30)+'"/>'+
       (directed?'<path transform="translate(31 7)" d="'+arrowhead+'"/>':'')+'</svg>';
   }
   const fills=['#b4dcfa','#f6c1ae','#afe6ce','#e3c8f6','#f8df87','#a6e1e5','#f6c0de'];
@@ -90,7 +90,62 @@ const Draw=(()=>{
       }
     }
   }
+  // Use Small Groups' own SVG as the source of the coordinates, complete
+  // labels (including multiline permutations), trimmed covers and edge paths.
+  // Keep only the action-specific controls and highlighting local.
+  function referencePlan(s,a,lattice,picker=false){
+    const {G,d}=s;
+    const settings={layout:'auto',gens:s.gens,mode:'elements',notation:s.notation||G.defaultNotation,
+      atTip:true,headSize:'Medium',index:true,order:true,types:s.types,zoom:s.latticeZoom??G.subgroups.length>=36,
+      latticeLayout:G.reference.groupGeometry.latticeLayouts(G.key)[0],subClasses:picker&&s.pickerClasses};
+    const svg=lattice?d.native.lattice(settings):d.native.cayley(settings);
+    const box=svg.match(/viewBox="([^"]+)"/)[1].split(' ').map(Number);
+    const pts=[],rx=[],ry=[],ids=[],paths=[],sizes=[];
+    let front='',back='';
+    const template=lattice?/data-sub="([^"]+)" class="subnode [^"]*"[^>]*transform="translate\((.*?)\)"[^>]*>(.*?)<\/g>/gs:
+      /<g transform="translate\((.*?)\)" data-v="(\d+)"[^>]*>(.*?)<\/g>/gs;
+    const interval=picker&&a.aut?a.aut.interval:[];
+    for(const [,first,second,body] of svg.matchAll(template)){
+      const h=lattice?G.byId[first]:null,i=h?G.subgroups.indexOf(h):+second;
+      const position=lattice?second:first;
+      pts[i]=position.split(',').map(Number);
+      ids.push(i);
+      const text=body.slice(body.indexOf('<text')).trim();
+      sizes.push(+text.match(/font-size="([^"]+)"/)[1]);
+      const point=s.preimage?s.preimage[i]:i;
+      const title=d.plain(h?s.name(h):s.word(i));
+      const attr=picker?'data-h="'+h.id+'"':'data-p="'+point+'" data-site="'+i+'"';
+      let shape,cls='';
+      if(h){
+        const [,r,t]=body.match(/<ellipse rx="([^"]+)" ry="([^"]+)"/);
+        rx[i]=+r;ry[i]=+t;
+        cls=' sub'+(picker&&a.cos?(h===s.H?' selected':interval.includes(h)?' between':''):s.normal&&h.normal?' normal':'');
+        shape='<ellipse class="face" rx="'+r+'" ry="'+t+'"/>';
+      }else{
+        rx[i]=ry[i]=+body.match(/<circle r="([^"]+)" class="disc"/)[1];
+        const fill=s.preimage?fiber(point):a.cos?cosetColor(a.aut.blue.includes(i)):'#dfe1e3';
+        shape='<circle class="face" r="'+rx[i]+'" fill="'+fill+'"/>';
+      }
+      front+='<g class="node'+cls+'" tabindex="0" role="button" aria-label="'+title+'" '+attr+
+        ' transform="translate('+position+')"><title>'+title+'</title>'+shape+text+'</g>';
+    }
+    if(ids.length!==(lattice?G.subgroups.length:G.size))throw Error('Incomplete reference diagram for '+G.key);
+    if(lattice){
+      if(picker||s.inclusions)for(const [line,low,high] of svg.matchAll(/<line [^>]*data-bottom="([^"]+)" data-top="([^"]+)"\/>/g))
+        back+=interval.includes(G.byId[low])&&interval.includes(G.byId[high])?line.replace('class="cover','class="cover interval'):line;
+      back+=Array.from(svg.matchAll(/<rect data-members="[^"]+" class="class-ring [^>]*\/>|<g class="axis[^>]*>.*?<\/g>/gs),m=>m[0]).join('');
+    }else{
+      for(const [,from,to,g,body] of svg.matchAll(/<g data-from="(\d+)" data-to="(\d+)" data-gen="(\d+)"[^>]*>(.*?)<\/g>/gs)){
+        if(G.step(+from,+g)!==+to)throw Error('Unexpected generator edge in '+G.key);
+        if(!s.hidden.includes(+g))paths.push('<g data-edge="'+g+'">'+body+'</g>');
+      }
+    }
+    sizes.sort((a,b)=>a-b);
+    const fontSize=sizes[Math.floor(sizes.length/2)];
+    return {pts,rx,ry,ids,box,back,front,lattice,reference:true,paths:lattice?undefined:paths.join(''),fontSize,maxSize:Math.min(38,fontSize)};
+  }
   function lattice(s,picker=false){
+    if(s.G.reference)return referencePlan(s,s.a,true,picker);
     const {G,d}=s,subs=G.subgroups,geo=d.geometry.lattice(false);
     const orders=[...new Set(subs.map(h=>h.members.length))];
     // Retain the book coordinates from Small group explorer, including
@@ -276,9 +331,112 @@ const Draw=(()=>{
     }
     return points.map(i=>pos(i,points.length,Math.max(125,points.length*16)));
   }
+  // The element positions stay fixed when a different permutation is selected.
+  function classPlan(s,a){
+    const grid=classGrid(s.G),pts=[],rx=[],ry=[];
+    const orbits=s.focus<0?a.orbits:[a.orbits[s.focus]],ids=orbits.flat();
+    const cell=Math.max(110,Math.ceil(Math.max(...ids.map(i=>em(s.word(i))))*26)+62);
+    const row=s.stabs?134:108;
+    grid.forEach((line,y)=>line.forEach((i,x)=>{pts[i]=[x*cell,y*row]}));
+    let back='',front='';
+    const bounds=list=>s.d.geometry.bounds(list.map(i=>pts[i]),0);
+    const [left,top,w,h]=bounds(ids);
+    if(s.classLines!==false)for(const orbit of orbits){
+      const [x,y,u,v]=bounds(orbit);
+      back+='<rect class="class-box" x="'+(x-cell/2)+'" y="'+(y-row/2)+'" width="'+(u+cell)+'" height="'+(v+row)+'"/>';
+    }
+    for(const i of ids){
+      const word=s.word(i),title=s.d.plain(word+' · stab = '+s.name(a.stab[i]));
+      rx[i]=Math.max(11,em(word)*13+4);ry[i]=16;
+      front+='<g class="node class-word" data-p="'+i+'" role="button" tabindex="0" transform="translate('+pts[i]+')" aria-label="'+title+'">'+
+        '<title>'+title+'</title><rect x="'+(-rx[i])+'" y="-17" width="'+2*rx[i]+'" height="34" fill="transparent"/>'+s.d.label(0,0,word,26)+'</g>';
+    }
+    const padX=Math.max(cell/2+4,(330-w)/2),padY=Math.max(row/2+4,(225-h)/2);
+    return {classes:true,cell,row,pts,ids,rx,ry,back,front,box:[left-padX,top-padY,w+2*padX,h+2*padY]};
+  }
+  function classColor(s,g){
+    const k=s.gens.indexOf(g);
+    return !g?'#78838a':k<0?'#9740c5':s.d.native?.palette(s.gens)[g]||inks[k];
+  }
+  function classEdges(s,a,p){
+    const {pts,rx,ry}=p,lines=[];
+    const gens=s.permutation==null?s.gens.filter(g=>!s.hidden.includes(g)):[s.permutation];
+    for(const i of p.ids)for(const g of gens){
+      const j=a.perms[g][i],two=i!==j&&a.perms[g][j]===i;
+      if((two&&i>j)||(i===j&&!s.loops))continue;
+      const [x,y]=pts[i],[u,v]=pts[j],color=classColor(s,g);
+      let points;
+      if(i===j){
+        const loops=gens.filter(k=>a.perms[k][i]===i),index=loops.indexOf(g);
+        // A single loop above a word, or a pair flanking it as in the book.
+        const vertical=gens.some(k=>a.perms[k][i]!==i&&pts[a.perms[k][i]][0]===x);
+        if(loops.length===2||vertical&&loops.length===1){
+          const sign=index?1:-1,l=x+sign*(rx[i]+1);
+          points=[[l,y-6],[l+sign*29,y-27],[l+sign*29,y+27],[l,y+6]];
+        }else{
+          const l=x+Math.min(24,(p.cell-35)/loops.length)*(index-(loops.length-1)/2);
+          points=[[l-6,y-17],[l-21,y-55],[l+21,y-55],[l+6,y-17]];
+        }
+      }else{
+        const dx=u-x,dy=v-y;
+        const peers=gens.filter(k=>a.perms[k][i]===j||a.perms[k][j]===i);
+        const lane=peers.indexOf(g);
+        const horizontal=dy===0,vertical=dx===0;
+        const span=horizontal?Math.abs(dx)/p.cell:vertical?Math.abs(dy)/p.row:0;
+        // Direct steps stay straight. Route the return path past the intervening
+        // words, keeping both ends within the row or column of this class.
+        const bend=lane?(lane%2?1:-1)*Math.min(39,28+5*lane):0;
+        if(span>1){
+          let sign=(peers.length>1?lane:gens.indexOf(g))%2?1:-1;
+          if(horizontal){
+            const loopAt=k=>s.loops&&gens.some(h=>a.perms[h][k]===k);
+            if(peers.length===1&&p.ids.some(k=>pts[k][1]===y&&(pts[k][0]-x)*(pts[k][0]-u)<0&&loopAt(k)))sign=1;
+            const lift=sign*Math.min(59,46+span*2);
+            // Keep the tip and tail clear of a loop above either endpoint.
+            const start=x+(sign<0&&loopAt(i)?Math.sign(dx)*19:0);
+            const end=u-(sign<0&&loopAt(j)?Math.sign(dx)*19:0);
+            points=[[start,y+sign*15],[start+dx*.12,y+lift],[end-dx*.12,y+lift],[end,v+sign*15]];
+          }else{
+            const lift=sign*(p.cell/2-6);
+            points=[[x+sign*rx[i],y],[x+lift,y+dy*.08],[u+lift,v-dy*.08],[u+sign*rx[j],v]];
+          }
+        }else if(horizontal){
+          const sign=Math.sign(dx),offset=bend?Math.sign(bend)*8:0;
+          points=[[x+sign*rx[i],y+offset],[(x+u)/2,y+bend],[u-sign*rx[j],y+offset]];
+        }else if(vertical){
+          const sign=Math.sign(dy);
+          points=[[x,y+sign*ry[i]],[x+bend,(y+v)/2],[u,v-sign*ry[j]]];
+        }else{
+          const len=Math.hypot(dx,dy);
+          const arc=s.d.geometry.bend(pts,i,j,Math.max(rx[i],rx[j]),bend);
+          const limit=(start,delta,pad,c)=>Math.max(start+Math.min(0,delta)-pad,Math.min(start+Math.max(0,delta)+pad,c));
+          const cx=limit(x,dx,p.cell/2-8,(x+u)/2-arc*dy/len);
+          const cy=limit(y,dy,p.row/2-8,(y+v)/2+arc*dx/len);
+          const trim=(k,l,t)=>{
+            const r=Math.min(rx[k]/Math.abs(cx-l),ry[k]/Math.abs(cy-t));
+            return [l+r*(cx-l),t+r*(cy-t)];
+          };
+          points=[trim(i,x,y),[cx,cy],trim(j,u,v)];
+        }
+      }
+      const body=two?'<path d="M'+points[0]+(points.length===4?' C':' Q')+points.slice(1).join(' ')+'" fill="none" stroke="'+color+'" stroke-width="2.7"/>':
+        s.d.directed(points,color,2.7,.92,0);
+      lines.push('<g data-edge="'+g+'" data-from="'+i+'" data-to="'+j+'">'+body+'</g>');
+    }
+    return '<g class="class-arrows">'+lines.join('')+'</g>';
+  }
   function plan(s,a=s.a,ids=null){
     const {d,G}=s;
+    if(a.kind==='elements'&&s.layout==='classes'&&!ids)return classPlan(s,a);
     if(a.kind==='subgroups'&&!ids&&s.focus<0&&s.layout!=='orbits')return lattice(s);
+    if(G.reference&&(a.kind==='multiply'||a.cos&&a.H.id==='e'))return referencePlan(s,a,false);
+    if(G.reference&&a.kind==='elements'&&s.layout==='cayley'&&s.focus<0&&!ids){
+      const p=referencePlan(s,a,false);
+      // Keep the source's curved routes as a faint guide behind conjugation arrows.
+      p.back='<g class="cayley-guide">'+p.paths+'</g>';
+      p.paths=null;
+      return p;
+    }
     const orbits=ids?a.orbits.filter(o=>ids.includes(o[0])):s.focus>=0?[a.orbits[s.focus]]:a.orbits;
     const visible=orbits.flat();
     let pts,back='',front='',routes,box;
@@ -292,6 +450,12 @@ const Draw=(()=>{
       const cycle=s.layout==='cycles'&&a.kind==='elements';
       const base=cycle?d.geometry.cycles():d.layout({gens:G.gens,layout:'auto'});
       pts=base.pts;
+      // W4's two 8-cycles traverse the same square in opposite directions.
+      // Reflect the second set of midpoints across its sides to separate pairs.
+      if(cycle&&G.key==='W4'){
+        const path=base.paths.filter(c=>c.length===8)[1];
+        for(let j=1;j<8;j+=2)pts[path[j]]=pts[path[j-1]].map((x,k)=>x+pts[path[(j+1)%8]][k]-pts[path[j]][k]);
+      }
       if(a.kind==='elements'){
         const paths=cycle?base.paths:G.gens.flatMap(g=>cycles(G.elements.map(x=>G.step(x,g))));
         back=paths.map(c=>'<path class="cover" d="M'+c.map(i=>pts[i]).join(' L')+' Z"/>').join('');
@@ -368,28 +532,7 @@ const Draw=(()=>{
         }
       }
     }
-    // On inner rings avoid pointing a fixed loop down a spoke. Prefer
-    // the radial direction, turning towards a free sector when necessary.
-    const loopAngles=[];
-    if(a.cos&&!routes)for(const i of visible){
-      const fixed=s.gens.filter(g=>a.perms[g][i]===i);
-      if(!fixed.length||outward[i]==null)continue;
-      const [x,y]=pts[i];
-      if(G.key==='D3xC4'&&a.H.id==='h18'&&fixed.includes(5)){
-        loopAngles[i]=outward[i]+Math.PI;
-        continue;
-      }
-      const neighbors=new Set(s.gens.flatMap(g=>[a.perms[g][i],a.perms[g].indexOf(i)]));
-      const blocked=[...neighbors].filter(j=>j!==i).map(j=>Math.atan2(pts[j][1]-y,pts[j][0]-x));
-      const angle=outward[i];
-      let best=Infinity;
-      for(const offset of [0,Math.PI,-.8,.8,-1.4,1.4,-2,2]){
-        const t=angle+offset;
-        let cost=Math.abs(offset)*.08;
-        for(const a of blocked)cost+=Math.max(0,Math.cos(t-a)-.61);
-        if(cost<best){best=cost;loopAngles[i]=t}
-      }
-    }
+    const loopAngles=a.cos&&!routes?cosetLoops(s,a,{pts,rx,ids:visible,outward,ringSteps}):[];
     // For a single circular orbit, put each stabilizer beyond its vertex
     // and any outward self-loop. Include the labels in the SVG bounds.
     const stabilizers=[];
@@ -491,15 +634,103 @@ const Draw=(()=>{
     const cx=x+(k%perRow-(count-1)/2)*40*z,base=y+sign*(h+2);
     return [[cx-9*z,base],[cx-30*z,base+sign*42*z],[cx+30*z,base+sign*42*z],[cx+9*z,base]];
   }
+  function connectionCurve(s,a,p,i,j,g,two,peers,arches,arch,fast){
+    const {pts,rx,ry}=p,[x,y]=pts[i],[u,v]=pts[j];
+    const dx=u-x,dy=v-y,len=Math.hypot(dx,dy);
+    if(len<1)return null;
+    const lane=peers.indexOf(g)-(peers.length-1)/2;
+    let bend=(two?0:14)+lane*45*(i<j?1:-1);
+    if(a.G.key==='D3xC4'&&a.H?.id==='h18'&&a.cos&&g===6&&!fast){
+      bend=Math.hypot(x,y)*.60*(a.G.side==='right'?1:-1);
+    }else if(arches){
+      bend=arch?arch.dir*arch.side*arch.height*2:0;
+    }else if(p.lattice){
+      const long=pts.some(([t,z])=>z===y&&t>Math.min(x,u)&&t<Math.max(x,u));
+      bend=Math.sign(dx)*(long?80:two?0:peers.length===2?-48:-26);
+    }else if(!fast)bend=s.d.geometry.bend(pts,i,j,rx[i],bend);
+    const cx=(x+u)/2-bend*dy/len,cy=(y+v)/2+bend*dx/len;
+    const trim=(k,b,c)=>{
+      const vx=cx-b,vy=cy-c;
+      const t=Math.min(.98,p.lattice?Math.min(rx[k]/Math.abs(vx),ry[k]/Math.abs(vy)):rx[k]/Math.hypot(vx,vy));
+      return [b+t*vx,c+t*vy];
+    };
+    const from=trim(i,x,y);
+    return [from,[cx,cy],trim(j,u,v)];
+  }
+  function loopCurve(x,y,r,t){
+    const pt=(d,b)=>[x+Math.cos(b)*d,y+Math.sin(b)*d];
+    return [pt(r,t-.37),pt(r+47,t-.57),pt(r+47,t+.57),pt(r,t+.37)];
+  }
+  // Test the shape of the loop against the same Béziers used to draw
+  // the arrows. A chord between the endpoints can miss a crossing.
+  function samples([a,b,c,d],n){
+    return Array.from({length:n+1},(_,i)=>{
+      const t=i/n,u=1-t;
+      return a.map((v,k)=>d?u**3*v+3*u*u*t*b[k]+3*u*t*t*c[k]+t**3*d[k]:
+        u*u*v+2*u*t*b[k]+t*t*c[k]);
+    });
+  }
+  function cosetLoops(s,a,p){
+    const {pts,rx,ids,outward,ringSteps}=p,angles=[];
+    const fixed=ids.filter(i=>outward[i]!=null&&s.gens.some(g=>a.perms[g][i]===i));
+    if(!fixed.length)return angles;
+    const cx=ids.reduce((v,i)=>v+pts[i][0],0)/ids.length;
+    const cy=ids.reduce((v,i)=>v+pts[i][1],0)/ids.length;
+    const radius=i=>Math.hypot(pts[i][0]-cx,pts[i][1]-cy);
+    const inner=Math.min(...ids.map(radius)),outer=Math.max(...ids.map(radius));
+    const obstacles=[];
+    for(const i of ids)for(const g of s.gens){
+      const j=a.perms[g][i],two=a.perms[g][j]===i;
+      if(i===j||two&&i>j)continue;
+      const [x,y]=pts[i],[u,v]=pts[j];
+      if(ringSteps[i]?.g===g){
+        const r=radius(i),sweep=ringSteps[i].sweep,n=Math.ceil(r*Math.abs(sweep)/5);
+        for(let k=0;k<=n;k++){
+          const t=outward[i]+sweep*k/n;
+          obstacles.push([cx+r*Math.cos(t),cy+r*Math.sin(t)]);
+        }
+        continue;
+      }
+      const peers=s.gens.filter(h=>ringSteps[i]?.g!==h&&(a.perms[h][i]===j||a.perms[h][j]===i));
+      const curve=connectionCurve(s,a,p,i,j,g,two,peers);
+      if(curve)obstacles.push(...samples(curve,Math.ceil(Math.hypot(x-u,y-v)/5)));
+    }
+    for(const i of fixed){
+      const [x,y]=pts[i],r=rx[i];
+      const nearby=obstacles.filter(([u,v])=>Math.hypot(u-x,v-y)<r+60);
+      const nodes=ids.filter(j=>i!==j&&Math.hypot(pts[j][0]-x,pts[j][1]-y)<r+60+rx[j]);
+      const count=s.gens.filter(g=>a.perms[g][i]===i).length;
+      const inward=outer-inner>1&&radius(i)<inner+1;
+      const preferred=outward[i]+(inward?Math.PI:0);
+      let best=Infinity,chosen;
+      for(const offset of [0,Math.PI,-.5,.5,-1,1,-1.5,1.5,-2,2,-2.5,2.5]){
+        const t=preferred+offset;
+        const loop=Array.from({length:count},(_,k)=>samples(loopCurve(x,y,r,t+
+          (k-(count-1)/2)*Math.min(1.55,3.2/(count-1))),16)).flat();
+        let cost=offset===0?0:offset===Math.PI?1:2+Math.abs(offset);
+        for(const [u,v] of loop){
+          for(const [h,k] of nearby)cost+=Math.max(0,100-(h-u)**2-(k-v)**2);
+          for(const j of nodes)cost+=Math.max(0,(rx[j]+6)**2-(pts[j][0]-u)**2-(pts[j][1]-v)**2);
+        }
+        if(cost<best){best=cost;angles[i]=t;chosen=loop}
+        if(best===0)break;
+      }
+      obstacles.push(...chosen);
+    }
+    return angles;
+  }
   function edges(s,a,p,fast=false){
+    if(p.classes)return classEdges(s,a,p);
+    if(p.paths!=null&&p.progress===undefined)return p.paths;
     const {pts,ids,rx,ry}=p;
     const lines=[];
     const generators=s.gens.filter(g=>!s.hidden.includes(g));
+    const palette=s.d.native?.palette(s.gens);
     const arches=p.lattice&&a.G.key!=='A4'?latticeArcs(s,a,p,generators):null;
     for(const i of ids)for(const g of generators){
       const j=a.perms[g][i],two=a.perms[g][j]===i;
       if((two&&i>j)||(!s.loops&&i===j))continue;
-      const color=inks[s.gens.indexOf(g)], [x,y]=pts[i],[u,v]=pts[j];
+      const color=palette?.[g]||inks[s.gens.indexOf(g)], [x,y]=pts[i],[u,v]=pts[j];
       const route=p.routes?.[g][i]||(p.ringSteps?.[i]?.g===g&&p.ringSteps[i]);
       if(route){
         const target=p.targetRim?.[i];
@@ -511,7 +742,7 @@ const Draw=(()=>{
       // straight even if it joins the very same pair of vertices.
       const peers=generators.filter(k=>p.ringSteps?.[i]?.g!==k&&(a.perms[k][i]===j||a.perms[k][j]===i));
       const lane=peers.indexOf(g)-(peers.length-1)/2;
-      let points,end;
+      let points;
       const arch=arches?.get(i+':'+g);
       if(i===j&&p.lattice){
         points=latticeLoop(s,a,p,i,g,peers);
@@ -523,31 +754,10 @@ const Draw=(()=>{
       }else if(i===j){
         const spacing=p.outward?.[i]==null?Math.min(1.92,2*Math.PI/peers.length):Math.min(1.55,3.2/(peers.length-1));
         const theta=(p.loopAngles?.[i]??p.outward?.[i]??-Math.PI/2)+lane*spacing;
-        const pt=(r,t)=>[x+Math.cos(t)*r,y+Math.sin(t)*r];
-        const rad=rx[i];
-        const b=pt(rad,theta+.37),c=pt(rad+47,theta+.57);
-        points=[pt(rad,theta-.37),pt(rad+47,theta-.57),c,b];
+        points=loopCurve(x,y,rx[i],theta);
       }else{
-        const dx=u-x,dy=v-y,len=Math.hypot(dx,dy);
-        if(len<1)continue;
-        let bend=(two?0:14)+lane*45*(i<j?1:-1);
-        if(a.G.key==='D3xC4'&&a.H?.id==='h18'&&a.cos&&g===6&&!fast){
-          bend=Math.hypot(x,y)*.60*(a.G.side==='right'?1:-1);
-        }else if(arches){
-          bend=arch?arch.dir*arch.side*arch.height*2:0;
-        }else if(p.lattice){
-          const long=pts.some(([t,z])=>z===y&&t>Math.min(x,u)&&t<Math.max(x,u));
-          bend=Math.sign(dx)*(long?80:two?0:peers.length===2?-48:-26);
-        }else if(!fast)bend=s.d.geometry.bend(pts,i,j,rx[i],bend);
-        const cx=(x+u)/2-bend*dy/len,cy=(y+v)/2+bend*dx/len;
-        const trim=(k,b,c)=>{
-          const vx=cx-b,vy=cy-c;
-          const t=Math.min(.98,p.lattice?Math.min(rx[k]/Math.abs(vx),ry[k]/Math.abs(vy)):rx[k]/Math.hypot(vx,vy));
-          return [b+t*vx,c+t*vy];
-        };
-        const from=trim(i,x,y);
-        end=trim(j,u,v);
-        points=[from,[cx,cy],end];
+        points=connectionCurve(s,a,p,i,j,g,two,peers,arches,arch,fast);
+        if(!points)continue;
       }
       const width=p.lattice?p.maxSize*.1:3.1;
       const body=two&&i!==j?
@@ -562,10 +772,10 @@ const Draw=(()=>{
     let extra='';
     if(s.stabs&&!picker&&!s.preimage)for(const i of p.ids){
       const [x,y]=p.pts[i],w=s.name(a.stab[i]);
-      extra+='<g class="stab-label">'+(p.stabilizers?.[i]||d.label(x,y+p.ry[i]+16,w,font(w,99,17)))+'</g>';
+      extra+='<g class="stab-label">'+(p.stabilizers?.[i]||d.label(x,y+(p.classes?54:p.ry[i]+16),w,font(w,p.classes?p.cell-10:99,17)))+'</g>';
     }
-    return '<svg role="group" aria-label="'+(picker?'Subgroup lattice':'Action graph')+'" class="figure'+(p.hex?' hex-lattice':p.stretch>1?' tall-lattice':'')+(picker?' picker':'')+'" viewBox="'+p.box.join(' ')+'">'+p.back+(picker?'':edges(s,a,p))+p.front+extra+'</svg>';
+    return '<svg role="group" aria-label="'+(picker?'Subgroup lattice':'Action graph')+'" class="figure'+(p.reference?' reference':'')+(p.hex?' hex-lattice':p.stretch>1?' tall-lattice':'')+(picker?' picker':'')+'" viewBox="'+p.box.join(' ')+'">'+p.back+(picker?'':edges(s,a,p))+p.front+extra+'</svg>';
   }
-  return {balancedRows,plan,lattice,figure,edges,inks,keyEdge,fiber,cosetColor,label,font};
+  return {balancedRows,classColor,plan,lattice,figure,edges,inks,keyEdge,fiber,cosetColor,label,font};
 })();
 if(typeof module!=='undefined')module.exports=Draw;

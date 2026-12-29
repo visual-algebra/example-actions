@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="description" content="Explore actions on elements, subgroups, and cosets for over 50 nonabelian groups. Compare orbits, stabilizers, fixed points, and G-set automorphisms.">
+  <meta name="description" content="Explore actions on elements, subgroups, and cosets for 79 nonabelian groups. Compare orbits, stabilizers, fixed points, and G-set automorphisms.">
   <title>Group action explorer · Visual Algebra</title>
   <link rel="stylesheet" href="style.css">
   <script defer src="animation-styles.js"></script>
@@ -12,6 +12,7 @@
   <script defer src="groups.js"></script>
   <script defer src="geometry.js"></script>
   <script defer src="diagrams.js"></script>
+  <script defer src="layouts.js"></script>
   <script defer src="actions.js"></script>
   <script defer src="draw.js"></script>
   <script defer src="app.js"></script>
@@ -78,7 +79,7 @@
         <span>Visual Algebra</span>
       </a>
       <h1><a href="#home" class="app-home" title="Home">Group action explorer</a></h1>
-      <div class="tools" id="tools"></div>
+      <nav class="tools" id="tools" aria-label="Main"></nav>
     </div>
   </header>
   <aside id="va-example" aria-label="Example instructions" hidden>
@@ -86,6 +87,7 @@
     <button type="button" aria-label="Close example instructions" title="Close instructions">×</button>
   </aside>
   <main class="wrap">
+    <div id="comparison-tools"></div>
     <div id="panels"></div>
     <noscript>Enable JavaScript to explore group actions.</noscript>
   </main>

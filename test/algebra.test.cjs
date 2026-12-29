@@ -57,7 +57,7 @@ function plot(a,layout='auto'){
   assert(!/NaN|undefined|Infinity/.test(svg),G.key+' '+layout+' '+a.kind+' invalid SVG');
 }
 test('all nonabelian groups · left and right actions, fibers and symmetry groups',()=>{
-  assert.equal(A.entries.length,51);
+  assert.equal(A.entries.length,79);
   for(const side of ['right','left']){
     let count=0;
     for(const e of A.entries){
@@ -87,7 +87,7 @@ test('all nonabelian groups · left and right actions, fibers and symmetry group
         for(const [i] of h.conjugates.entries())checkMap(A.connection(a,'representative',i));
       }
     }
-    assert.equal(count,593);
+    assert.equal(count,1188);
   }
 });
 test('book and slide examples',()=>{
@@ -113,9 +113,12 @@ test('full cube symmetries act on faces, and opposite faces have the same stabil
     assert.equal(A.connection(a,'conjugates').image.length,3);
   }
 });
-test('inclusions clear unrelated subgroup labels in both lattice views',()=>{
+test('inclusions clear rectangular subgroup labels in both original lattice views',()=>{
   for(const {key} of A.entries)for(const side of ['right','left']){
     const G=A.group(key,side),d=diagrams(G),subs=G.subgroups;
+    // Imported lattices have elliptical masks and source-trimmed edges.
+    // Check those against the actual Small Groups output below.
+    if(G.reference)continue;
     const s={G,d,a:A.make(G,'subgroups')};
     s.name=h=>d.name(h,s);
     const labels=G.notation?Object.keys(G.notation):G.dic?['rs','sr','quat']:['rf','fr','st','perm'];
@@ -219,5 +222,90 @@ test('reflection coset stabilizers sit outside the circle, including unevenly sp
       const [,x,y]=label.match(/<text x="([^"]+)" y="([^"]+)"/);
       assert(Math.hypot(+x,+y)>Math.hypot(...p.pts[i])+p.rx[i],G.key);
     }
+  }
+});
+
+test('added groups preserve Small Groups sites, labels, paths and lattice dimensions',()=>{
+  const source=require('../layouts');
+  const added=A.entries.filter(e=>A.group(e.key).reference);
+  assert.equal(added.length,28);
+  for(const {key} of added)for(const side of ['right','left']){
+    const G=A.group(key,side),d=diagrams(G);
+    const s={G,d,gens:G.graphGens||G.gens,layout:'auto',notation:G.defaultNotation,hidden:[],
+      focus:-1,loops:true,inclusions:true,index:true,order:true,mode:'elements',
+      atTip:true,headSize:'Medium',latticeLayout:source.groupGeometry.latticeLayouts(key)[0]};
+    s.name=h=>d.name(h,s);s.word=i=>d.word(i,s.notation);
+    const native=source.Diagrams.forGroup(G);
+    function check(p,svg){
+      assert.deepEqual(p.box,svg.match(/viewBox="([^"]*)"/)[1].split(' ').map(Number));
+      for(const [label] of svg.matchAll(/<text [^>]*class="math".*?<\/text>/gs))assert(p.front.includes(label),key);
+      assert.equal(new Set(p.pts.map(pt=>pt.join())).size,p.ids.length,key);
+    }
+    s.a=A.make(G,'multiply');
+    const g=Draw.plan(s),svg=native.cayley(s);
+    check(g,svg);
+    for(const [,pos,i] of svg.matchAll(/translate\(([^)]+)\)" data-v="(\d+)"/g))assert.equal(g.pts[i].join(),pos);
+    for(const [,path] of svg.matchAll(/<g data-from=[^>]*>(.*?)<\/g>/gs))assert(g.paths.includes(path),key);
+    s.a=A.make(G,'subgroups');
+    for(const types of [true,false])for(const zoom of [true,false]){
+      s.types=types;s.latticeZoom=zoom;
+      const l=Draw.lattice(s),svg=native.lattice({...s,zoom});
+      check(l,svg);
+      const arrows=Draw.edges(s,s.a,l);
+      assert.doesNotMatch(arrows,/NaN|undefined|Infinity/,key);
+      for(const g of s.gens){
+        const expected=s.a.perms[g].filter((j,i)=>i<=j||s.a.perms[g][j]!==i).length;
+        assert.equal(arrows.split('data-edge="'+g+'"').length-1,expected,key);
+      }
+      for(const [,id,pos] of svg.matchAll(/data-sub="([^"]+)"[^>]*transform="translate\((.*?)\)"/g))
+        assert.equal(l.pts[G.subgroups.indexOf(G.byId[id])].join(),pos);
+      for(const [line] of svg.matchAll(/<line [^>]*data-bottom=[^>]*\/>/g))assert(l.back.includes(line),key);
+    }
+  }
+});
+
+test('class grids tile each group, and switchboard arrows give its actual permutations',()=>{
+  assert.deepEqual(A.classGrid(A.group('D4')),[[0,1,4,6],[2,3,5,7]]);
+  assert.deepEqual(A.classGrid(A.group('D6')),[[0,1,2,6,8,10],[3,5,4,9,11,7]]);
+  for(const {key} of A.entries)for(const side of ['right','left']){
+    const G=A.group(key,side),d=diagrams(G),a=A.make(G,'elements');
+    const s={G,d,a,layout:'classes',focus:-1,hidden:[],gens:G.graphGens||G.gens,loops:true,
+      word:i=>d.word(i,G.defaultNotation)};
+    s.name=h=>d.name(h,{notation:G.defaultNotation});
+    const grid=A.classGrid(G),cols=grid[0].length,p=Draw.plan(s);
+    assert.deepEqual(grid.flat().sort((a,b)=>a-b),G.elements,key);
+    assert(grid.every(row=>row.length===cols));
+    for(const orbit of a.orbits){
+      const slots=orbit.map(i=>grid.flat().indexOf(i));
+      const extent=arr=>Math.max(...arr)-Math.min(...arr)+1;
+      assert.equal(extent(slots.map(i=>i%cols))*extent(slots.map(i=>Math.floor(i/cols))),orbit.length,key);
+    }
+    assert.equal((p.back.match(/class-box/g)||[]).length,a.orbits.length);
+    assert(!p.front.includes('<circle'));
+    for(const g of G.elements){
+      s.permutation=g;
+      const arrows=Draw.edges(s,a,p),image=[];
+      assert(!/NaN|undefined|Infinity/.test(arrows),key);
+      for(const [,generator,i,j] of arrows.matchAll(/data-edge="(\d+)" data-from="(\d+)" data-to="(\d+)"/g)){
+        assert.equal(+generator,g);
+        image[i]=+j;
+        if(a.perms[g][j]===+i)image[j]=+i;
+      }
+      assert.deepEqual(image,a.perms[g],key+' '+side+' '+g);
+    }
+  }
+});
+
+test('coset loops face the clear center of nested rings in both directions',()=>{
+  for(const side of ['right','left'])for(const [key,id] of [
+    ['Q8rtC27','h15'],['Q8rtC9','rot'],['V4rtC9','rot'],['V4rtC27','h11']
+  ]){
+    const G=A.group(key,side),d=diagrams(G),H=G.byId[id];
+    const s={G,d,H,gens:G.graphGens||G.gens,hidden:[],focus:-1,loops:true,
+      word:x=>d.word(x,G.defaultNotation),name:h=>h.id};
+    const a=A.make(G,'cosets',H),p=Draw.plan(s,a);
+    const fixed=a.points.filter(i=>s.gens.some(g=>a.perms[g][i]===i));
+    assert.equal(fixed.length,6);
+    for(const i of fixed)assert(Math.cos(p.loopAngles[i]-p.outward[i])<-.999,key+' '+side+' '+i);
   }
 });

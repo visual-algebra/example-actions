@@ -4,7 +4,7 @@
 const AnimationExport=(()=>{
   const ns='http://www.w3.org/2000/svg';
   const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;');
-  const button='<button type="button" data-clip aria-haspopup="dialog" title="Export animation" style="white-space:nowrap;flex:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:7px 10px;border:1px solid #b7ceca;border-radius:8px;background:white;color:#075f54;font:550 14px system-ui;cursor:pointer"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M10 2v10m-4-4 4 4 4-4M3 13v4h14v-4"/></svg>Export</button>';
+  const button='<button type="button" data-clip aria-haspopup="dialog" title="Preview this animation or save a GIF or MP4. Download starts after you choose a format." style="white-space:nowrap;flex:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:7px 10px;border:1px solid #b7ceca;border-radius:8px;background:white;color:#075f54;font:550 14px system-ui;cursor:pointer"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M10 2v10m-4-4 4 4 4-4M3 13v4h14v-4"/></svg>Export</button>';
   const sources=new WeakMap();
   function bind(el,provider){
     el.insertAdjacentHTML('beforeend',button);
@@ -38,8 +38,8 @@ const AnimationExport=(()=>{
       }
       const clone=path.reverse().reduce((n,i)=>n.children[i],copy);
       const style=getComputedStyle(target);
-      for(const prop of ['transform','opacity','fill','translate','rotate','scale']){
-        if(anim.effect.getKeyframes().some(k=>prop in k))clone.style.setProperty(prop,style[prop],'important');
+      for(const prop of ['transform','opacity','fill','translate','rotate','scale','strokeDashoffset']){
+        if(anim.effect.getKeyframes().some(k=>prop in k))clone.style.setProperty(prop==='strokeDashoffset'?'stroke-dashoffset':prop,style[prop],'important');
       }
     }
     copy.style.cssText+=';position:static!important;inset:auto!important;width:'+r.width+'px!important;height:'+r.height+'px!important;min-width:0!important;min-height:0!important;max-width:none!important;max-height:none!important;padding:0!important;margin:0!important;';
@@ -81,30 +81,35 @@ const AnimationExport=(()=>{
     }).join('');
     return {body,w,h};
   }
-  let latest=null,recording=null;
-  function finish(){
-    if(!recording)return;
-    const rec=recording;
-    cancelAnimationFrame(rec.id);recording=null;
-    const frames=rec.frames;
-    if(frames.length<2){rec.complete(null);return}
-    latest={name:rec.name,duration:Math.max(700,frames.at(-1).ms),frame:t=>{
-      const target=t*frames.at(-1).ms;
-      return frames.findLast(f=>f.ms<=target)||frames[0];
-    }};
-    rec.complete(latest);
+  // A linked switchboard can animate two graphs simultaneously. Each
+  // graph or partition owns its replay, which expires with its controls.
+  const recordings=new WeakMap();
+  function clear(host){
+    cancelAnimationFrame(recordings.get(host)?.id);
+    recordings.delete(host);
+    host.querySelector('[data-clip]')?.remove();
   }
-  function watch(name,read,ms,append=false){
-    const now=performance.now();
-    if(append&&recording&&recording.name===name){
-      recording.end=now+ms;recording.read=read;return;
+  function watch(host,name,read,ms,append=false){
+    const now=performance.now(),prior=recordings.get(host);
+    if(append&&prior){
+      prior.end=now+ms;prior.read=read;return;
     }
-    finish();
-    const rec=recording={name,read,end:now+ms,frames:[],bytes:0};
-    rec.ready=new Promise(resolve=>rec.complete=resolve);
+    clear(host);
+    const rec={read,end:now+ms,frames:[],bytes:0};
+    recordings.set(host,rec);
+    function finish(){
+      recordings.delete(host);
+      const frames=rec.frames;
+      if(!host.isConnected||frames.length<2)return;
+      bind(host,()=>({name,duration:Math.max(700,frames.at(-1).ms),frame:t=>{
+        const target=t*frames.at(-1).ms;
+        return frames.findLast(f=>f.ms<=target)||frames[0];
+      }}));
+      host.lastElementChild.title='Preview or save a GIF or MP4 of '+name+'. Download starts after you choose a format.';
+    }
     let interval=1000/25,last=-Infinity;
     function sample(){
-      if(rec!==recording)return;
+      if(!host.isConnected)return;
       const current=performance.now();
       if(current-last>=interval-2||current>=rec.end){
         const svg=rec.read();
@@ -123,7 +128,7 @@ const AnimationExport=(()=>{
     }
     sample();
   }
-  addEventListener('hashchange',()=>{finish();latest=null});
+
 
   // H.264 access units from WebCodecs go in one video track with one chunk.
   // Baseline AVC has no B frames, so decoding and display order coincide.
@@ -279,13 +284,13 @@ const AnimationExport=(()=>{
     }finally{writer.close();canvas.width=0}
   }
   let active=null;
-  async function open(source,pending){
+  async function open(source){
     if(active)return;
     const host=document.createElement('div');
     active=host;
     const shadow=host.attachShadow({mode:'open'});
     shadow.innerHTML=`<style>
-      dialog{width:min(380px,calc(100vw - 64px));border-radius:14px;border:1px solid #c7dad7;padding:22px 24px;background:#fff;color:#192f3b;font:15px/1.5 system-ui;box-shadow:0 14px 50px #19363626}
+      dialog{width:min(820px,calc(100vw - 64px));border-radius:14px;border:1px solid #c7dad7;padding:22px 24px;background:#fff;color:#192f3b;font:15px/1.5 system-ui;box-shadow:0 14px 50px #19363626}
       dialog::backdrop{background:#122d3b54}
       h2{margin:0 0 8px;font:24px Georgia,serif}
       p{margin:8px 0 16px;color:#49616d;overflow-wrap:anywhere}
@@ -295,8 +300,12 @@ const AnimationExport=(()=>{
       button[data-type],a{box-sizing:border-box;width:100%;padding:10px 14px;margin-top:9px;font-weight:620}
       small{font-weight:400;color:#49616d;display:block;margin-top:2px}
       [hidden]{display:none!important}progress{width:100%;accent-color:#096b60}
+      canvas{display:block;width:100%;max-height:49vh;object-fit:contain}
+      #preview{padding:6px 13px;margin:8px auto}
       #close{padding:6px 13px;margin:16px 0 0 auto}
     </style><dialog aria-labelledby="title"><h2 id="title">Export animation</h2><p id="description"></p>
+      <canvas width="960" height="540" aria-label="Animation preview"></canvas>
+      <button id="preview">Play preview</button>
       <div id="choices"><button data-type="mp4" hidden>MP4 video<small>Full HD · Play once in a slide or video player</small></button>
       <button data-type="gif">Animated GIF<small>960 × 540 · Loop continuously in a slide or webpage</small></button></div>
       <progress hidden max="1" aria-label="Export progress"></progress>
@@ -319,17 +328,35 @@ const AnimationExport=(()=>{
       if(e.target===dialog&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))dialog.close();
     };
     dialog.showModal();
-    if(pending){
-      $('#description').textContent='Finishing the animation…';
-      source=await pending;
-      if(abort.signal.aborted)return;
+    $('#description').textContent=source.name+' · About '+Math.round(source.duration/1000+2.15)+' seconds, with a brief pause at each end.';
+    const preview=$('#preview'),ctx=$('canvas').getContext('2d');
+    let previewId=0;
+    async function showPreview(play){
+      const id=++previewId;
+      preview.disabled=true;
+      const start=performance.now();
+      let last;
+      try{
+        do{
+          const elapsed=performance.now()-start;
+          const t=play?Math.min(1,Math.max(0,(elapsed-450)/source.duration)):0;
+          if(t!==last)await paint(ctx,source.frame(t));
+          last=t;
+          if(!play||elapsed>=source.duration+2150)break;
+          await new Promise(resolve=>setTimeout(resolve,35));
+        }while(id===previewId&&!abort.signal.aborted);
+        if(play)preview.textContent='Replay preview';
+      }catch{
+        status.textContent='Could not display this preview.';
+      }finally{preview.disabled=false}
     }
-    $('#description').textContent=source?source.name+' · About '+Math.round(source.duration/1000+2.15)+' seconds, with a brief pause at each end.':'Play an animation first, then choose Export to save the most recent motion.';
-    if(!source)return;
+    preview.onclick=()=>showPreview(true);
+    showPreview(false);
     choices.hidden=false;
     choices.onclick=async e=>{
       const format=e.target.closest('button')?.dataset.type;
       if(!format||choices.hidden)return;
+      previewId++;preview.hidden=true;
       choices.hidden=true;meter.hidden=false;meter.value=0;close.textContent='Cancel';close.focus();
       const update=p=>{meter.value=p;status.textContent='Preparing '+format.toUpperCase()+'… '+Math.round(p*100)+'%'};
       try{
@@ -345,7 +372,7 @@ const AnimationExport=(()=>{
         if(!abort.signal.aborted){
           console.error('Animation export',error);
           status.textContent='Could not create the '+format.toUpperCase()+'. Try '+(format==='mp4'?'the animated GIF':'a shorter animation or another browser')+'.';
-          choices.hidden=false;
+          preview.hidden=false;choices.hidden=false;
         }
       }finally{
         if(!abort.signal.aborted){meter.hidden=true;close.textContent='Close'}
@@ -360,10 +387,10 @@ const AnimationExport=(()=>{
     e.preventDefault();e.stopImmediatePropagation();
     const provider=sources.get(b);
     if(provider)open(provider());
-    else open(latest,recording?.ready);
+
   },true);
   document.addEventListener('keydown',e=>{
     if(active)e.stopImmediatePropagation();
   },true);
-  return {button,bind,snapshot,watch};
+  return {bind,snapshot,watch,clear};
 })();

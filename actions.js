@@ -3,20 +3,43 @@
 const Actions=(()=>{
   const A=typeof module==='undefined'?Algebra:require('./algebra');
   const C=typeof module==='undefined'?Catalogue:require('./groups');
-  const classify=typeof module==='undefined'?smallType:A.smallType;
+  const source=typeof module==='undefined'?SmallGroups:require('./layouts');
+  // Keep the existing slide examples and their subgroup IDs intact.
+  const extra=source.Catalogue.entries.filter(e=>!['Abelian','Cyclic'].includes(e.family)&&!C.entries.some(o=>o.key===e.key));
   const entries=[
     ...[3,4,5,6].map(n=>({key:'D'+n,type:'D_'+n,size:2*n,family:'Dihedral groups'})),
     ...[4,6].map(n=>({key:n===4?'Q8':'Dic6',type:n===4?'Q_8':'Dic_6',size:2*n,family:'Dicyclic groups'})),
+    ...extra,
     ...C.entries.filter(e=>!['Abelian','Cyclic'].includes(e.family))
   ].sort((a,b)=>a.size-b.size);
   const cache=new Map();
   function group(key,side='right'){
     if(!cache.has(key)){
-      const g=key==='Q8'?A.dicyclic(4):key==='Dic6'?A.dicyclic(6):
+      const added=extra.some(e=>e.key===key);
+      const g=added?source.Catalogue.create(key):key==='Q8'?A.dicyclic(4):key==='Dic6'?A.dicyclic(6):
         /^D[3-6]$/.test(key)?A.dihedral(+key[1]):C.create(key);
       cache.set(key,g);
     }
-    return cache.get(key).withAction(side);
+    const G=cache.get(key).withAction(side);
+    if(extra.some(e=>e.key===key))G.reference=source;
+    return G;
+  }
+  function classGrid(G){
+    const {n,elements}=G;
+    // Three signatures with no rectangular template in the source catalogue.
+    if(G.key==='Eplus'||G.key==='Eminus')return [0,16,8,24].map(i=>elements.slice(i,i+8));
+    if(G.key==='C3rtDQ8'){
+      const c=G.elementClasses,blocks=[c[11],c[13],c[14]];
+      return [[...c[0],...c[1],...c[2],...c[3]],[...c[4],...c[10],...c[12]],
+        c[5],c[6],c[7],[...c[8],...c[9]],...[0,2].map(i=>blocks.flatMap(b=>b.slice(i,i+2)))];
+    }
+    if(G.custom)return source.Diagrams.forGroup(G).partitionPlan().grid;
+    if(n%2)return [G.elementClasses.slice(0,-1).flat(),elements.slice(n)];
+    // In the hexagon put the fixed reflection first in each triple.
+    const odd=elements.slice(n).filter(i=>i%2);
+    if(n===6)odd.push(odd.shift());
+    return [[0,...elements.slice(1,n/2),...elements.slice(n).filter(i=>i%2===0)],
+      [n/2,...elements.slice(n/2+1,n).reverse(),...odd]];
   }
   function cycles(p){
     const seen=new Set(),out=[];
@@ -34,7 +57,8 @@ const Actions=(()=>{
     const reps=blue.map(i=>sets[i][0]);
     const interval=G.subgroups.filter(k=>G.contains(k.members,H.members)&&G.contains(N.members,k.members));
     const order=n=>G.order(n)/G.generated([n]).members.filter(x=>H.members.includes(x)).length;
-    const type=H.id==='e'?G.type:classify(reps,order,(x,y)=>of[G.mul(x,y)]===of[G.mul(y,x)]);
+    const type=H.id==='e'?G.type:source.smallType(reps,order,
+      (x,y)=>of[G.mul(x,y)]===of[G.mul(y,x)],x=>of[G.mul(x,x)]);
     const symmetries=blue.map(i=>sets.map(c=>of[G.step(sets[i][0],c[0])]));
     return {N,blue,interval,type,symmetries};
   }
@@ -93,6 +117,6 @@ const Actions=(()=>{
     }
     return {source,target,map,image:[...new Set(map)]};
   }
-  return {entries,group,cycles,make,normalizerQuotient,boxes,connection};
+  return {entries,group,classGrid,cycles,make,normalizerQuotient,boxes,connection};
 })();
 if(typeof module!=='undefined')module.exports=Actions;

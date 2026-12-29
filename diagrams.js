@@ -71,7 +71,7 @@ function diagramsFor(A) {
     (op==='_'?'₀₁₂₃₄₅₆₇₈₉':'⁰¹²³⁴⁵⁶⁷⁸⁹')[x]).join(''));
   const label = (x,y,str,size=23) => `<text x="${x}" y="${y+size*.28}" text-anchor="middle" class="math" font-size="${size}">${typeset(str,true)}</text>`;
   const polar = (i,n,r) => [270+r*Math.cos(i*2*Math.PI/n),196-r*Math.sin(i*2*Math.PI/n)];
-  const geometry=(typeof module==='undefined'?groupGeometry:require('./geometry'))(A,polar);
+  const geometry=A.reference?A.reference.groupGeometry(A,polar):(typeof module==='undefined'?groupGeometry:require('./geometry'))(A,polar);
   const geo=A.custom?geometry:null;
   function layout(s) {
     if(A.key==='D3xC4'&&s.layout==='auto'){
@@ -303,7 +303,10 @@ function diagramsFor(A) {
     return h.index===4 ? [[158,91],[382,91],[158,301],[382,301]]:
       h.index===2 ? [[145,196],[395,196]]:[[270,196]];
   }
-  return {math,plain,label,word,name,set,dicyclic,layout,geometry,directed,cayleyBox,cayleyRoutes,cayleyEdge,quotientPositions};
+  const tools={math,plain,label,word,name,set,dicyclic,layout,geometry,directed,cayleyBox,cayleyRoutes,cayleyEdge,quotientPositions};
+  if(!A.reference)return tools;
+  const native=A.reference.Diagrams.forGroup(A);
+  return {...tools,native,word:native.word,name:native.name,set:native.set,layout:native.layout};
 }
 diagramsFor.arrowhead='M0 0L-14 -5.8L-10 0L-14 5.8Z';
 if(typeof module!=='undefined')module.exports=diagramsFor;
